@@ -28,13 +28,17 @@ log.info(
 loop.start();
 
 let cerrando = false;
-async function cerrar(signal: NodeJS.Signals): Promise<void> {
+async function cerrar(motivo: string): Promise<void> {
   if (cerrando) return;
   cerrando = true;
-  log.info(`${signal}: terminando el ticket en curso y cerrando`);
+  log.info(`${motivo}: terminando el ticket en curso y cerrando`);
   await loop.stop();
   process.exit(0);
 }
 
 process.on('SIGINT', (signal) => void cerrar(signal));
 process.on('SIGTERM', (signal) => void cerrar(signal));
+// PM2 en Windows (`shutdown_with_message`): no hay señales, avisa por IPC.
+process.on('message', (mensaje) => {
+  if (mensaje === 'shutdown') void cerrar('shutdown');
+});

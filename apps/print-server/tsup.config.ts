@@ -7,8 +7,9 @@ export default defineConfig({
   platform: 'node',
   clean: true,
   sourcemap: true,
-  // `serialport` queda externo: es nativo (bindings por plataforma).
-  noExternal: ['@blackstation/shared', 'node-thermal-printer'],
+  // Todo bundleado menos `serialport`, que es nativo (bindings por plataforma): el release solo
+  // instala `serialport` (ver scripts/pack.mjs).
+  noExternal: ['@blackstation/shared', 'node-thermal-printer', 'zod'],
   // node-thermal-printer (y iconv-lite) son CommonJS y usan `require`: en un bundle ESM no existe.
   banner: {
     js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",

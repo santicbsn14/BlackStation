@@ -12,7 +12,7 @@
 | 03c | Repaso antes de enviar + cancelación por el cliente | ✅ Cerrada |
 | 04 | Panel: login, comanda, catálogo, franjas, clientes y ajustes (+ services/mocks admin) | ✅ Cerrada — Demo 2 aprobada por la clienta con el ajuste de 04e |
 | 05 | API (`apps/api`): Express por capas, MongoDB, auth y job de vencimiento | ✅ Cerrada (en producción) — deploy siguiendo [DEPLOY.md](DEPLOY.md) |
-| 07 | Print server (`apps/print-server`): ESC/POS + PM2 | En curso — 07a (núcleo) hecho, prueba con la impresora real pendiente; falta 07b (PM2 e instalación) |
+| 07 | Print server (`apps/print-server`): ESC/POS + PM2 | En curso — 07a (núcleo) y 07b (PM2, arranque e instalación) hechos; faltan las pruebas con la impresora real y PM2 en la compu |
 | 06 | Reglas de reputación de clientes | Pendiente (después de 07) |
 | 08 | Pulido y salida a producción (marca definitiva, settings reales) | Pendiente (después de 06) |
 
@@ -40,6 +40,55 @@ Orden de lo que falta: **07 → 06 → 08**.
 En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
+
+### 2026-11-27 — Etapa 07b: PM2, arranque con Windows, empaquetado e instalación
+- `apps/print-server/ecosystem.config.cjs`: proceso `bs-print` con `--env-file=.env`, autorestart
+  con `exp_backoff_restart_delay`, sin watch, logs en `logs/` con fecha y hora, `windowsHide`,
+  `shutdown_with_message` y `kill_timeout: 20000`.
+- `src/index.ts`: además de SIGINT/SIGTERM, el mensaje `'shutdown'` de PM2 hace el mismo cierre
+  (es el único cambio de lógica).
+- `scripts/instalar-tarea.ps1`: deja `PM2_HOME=C:\BlackStation\.pm2` como variable de usuario y
+  registra la tarea "BlackStation Print Server": al iniciar el sistema, 30 s de demora, usuario
+  actual con S4U y privilegios máximos, `pm2 resurrect` (ruta de `pm2.cmd` con `Get-Command`).
+  `-Desinstalar` la borra.
+- `npm run pack:print` (`scripts/pack.mjs`): `build:print` + `release/print-server/` (dist,
+  `package.json` mínimo con `serialport` 13.0.0 exacto, ecosystem, `.env.example`, script y README)
+  + `release/bs-print-server-<fecha>.zip` con `Compress-Archive`. `release/` y `logs/` en
+  `.gitignore`.
+- `apps/print-server/README.md`: requisitos (Node 24, TM Virtual Port Driver, asignación del COM,
+  prueba con `DLE EOT 1`), instalación paso a paso, checklist de energía de la notebook, comandos,
+  cómo actualizar y problemas comunes.
+- `DEPLOY.md`: las tres URIs de ejemplo (las de la sección 2 y la sin `+srv` que disparó la alerta
+  de secretos de GitHub) pasaron a texto que explica de dónde se sacan en Atlas y dónde va la
+  contraseña. No queda ningún ejemplo de URI con credenciales en los docs. `CLAUDE.md`: comando
+  `pack:print` y PM2 en la sección `apps/print-server`, con link al README.
+- ESLint: globals de Node para `.cjs`/`.mjs` del print server y `require` permitido en `.cjs`.
+- Verificado: el zip descomprimido en una carpeta fuera del repo + `npm install --omit=dev` (solo
+  `serialport`) + `.env` arranca con `node --env-file=.env dist/index.js`. Lanzado con `fork` (IPC,
+  como PM2), con el mensaje `'shutdown'` loguea el cierre y sale con código 0. El `.ps1` parsea sin
+  errores (no se corrió: registraría la tarea en esta compu). El ecosystem carga con las rutas de
+  su carpeta.
+- typecheck, lint, test, `build`, `build:print` y `pack:print` pasan.
+- **Desvíos:**
+  - `zod` también va bundleado (`noExternal`): si no, el `dist` no corre con `serialport` como
+    única dependencia del release.
+  - README: `PM2_HOME` se setea **antes** de `pm2 install pm2-logrotate` y de `pm2 start`/`pm2 save`
+    (paso 1), no recién con el script del paso 6. Con el orden del brief, el `dump.pm2` y el módulo
+    quedarían en `~\.pm2` y la tarea no tendría nada que levantar. El script igual la setea
+    (idempotente) y avisa si no encuentra `dump.pm2`.
+  - La acción de la tarea es `cmd.exe /c set PM2_HOME=… && pm2.cmd resurrect`: con S4U no se cargan
+    las variables del usuario. La tarea además puede correr y seguir con batería y no tiene límite
+    de tiempo (notebook).
+  - pm2-logrotate: `max_size 10M` y `retain 7` (archivos) con la rotación diaria por defecto; da
+    unos 7 días si no hay rotaciones por tamaño.
+  - `apps/api/.env.example` todavía tiene una URI de ejemplo de la forma `usuario:password@…`. No
+    se tocó porque el brief excluye cambios en la API.
+- **Sin verificar** (PM2 no está instalado en la compu de desarrollo y falta la impresora): todo lo
+  de PM2 (`pm2 start` + `pm2 save` e imprimir; que PM2 levante el proceso si se mata; `pm2 stop`
+  mientras imprime; reinicio de Windows con la tarea y `pm2 status` desde la terminal; fecha en
+  `pm2 logs` y pm2-logrotate activo) y las pruebas pendientes de la 07a (ticket en ≤ 5 s e impreso
+  en el panel, reimprimir, impresora apagada, tapa abierta, wifi apagado, pedido cancelado con la
+  impresora apagada).
 
 ### 2026-11-27 — Etapa 07a: print server (núcleo) + docs del deploy
 - **Docs:** tabla de etapas (05 cerrada en producción; orden 07 → 06 → 08), entrada del deploy de

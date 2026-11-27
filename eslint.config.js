@@ -61,4 +61,13 @@ export default defineConfig(
     files: ['apps/api/**/*.ts', 'apps/print-server/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
+  {
+    files: ['apps/print-server/**/*.{cjs,mjs}'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
 );

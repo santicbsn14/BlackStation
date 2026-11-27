@@ -51,17 +51,17 @@ Activá la verificación en dos pasos en las cuatro cuentas.
 4. **Network Access** → **Add IP Address** → **Allow access from anywhere** (`0.0.0.0/0`).
    Render (Free o Starter) no tiene una IP de salida fija, así que no se puede restringir por IP. La
    protección es el usuario + password de la base.
-5. **Database → Connect → Drivers** → copiá la URI. Se ve así:
-   ```
-   mongodb+srv://blackstation-api:<db_password>@blackstation.xxxxx.mongodb.net/?retryWrites=true&w=majority&appName=blackstation
-   ```
-   Reemplazá `<db_password>` por el password y agregá el nombre de la base, **`blackstation`**,
-   entre el `/` y el `?`:
-   ```
-   mongodb+srv://blackstation-api:PASSWORD@blackstation.xxxxx.mongodb.net/blackstation?retryWrites=true&w=majority&appName=blackstation
-   ```
-   **Anotar:** esta URI es el `MONGODB_URI` de producción. No crees la base a mano: se crea sola
-   con el seed (sección 5).
+5. **Database → Connect → Drivers** → copiá la URI que muestra Atlas (empieza con
+   `mongodb+srv://`). Atlas ya la trae con el usuario `blackstation-api` y un marcador
+   `<db_password>` en el lugar de la contraseña:
+   - Reemplazá **`<db_password>`** (con los `<` `>` incluidos) por el password del paso 3. No toques
+     el resto: ni el usuario, ni el `:` ni el `@` que lo rodean.
+   - Agregá el nombre de la base, **`blackstation`**, justo después del host del cluster: entre la
+     `/` que sigue a `.mongodb.net` y el `?`. Tiene que quedar `.mongodb.net/blackstation?retryWrites=…`.
+
+   **Anotar:** esta URI es el `MONGODB_URI` de producción. Es una contraseña: no va en el repo, ni
+   en un chat, ni en un ejemplo de la documentación. No crees la base a mano: se crea sola con el
+   seed (sección 5).
 
 > Producción usa la base `blackstation`; desarrollo sigue con `blackstation-dev` en el cluster de
 > desarrollo. Nunca apuntes el `.env` local a la base de producción.
@@ -200,12 +200,15 @@ Al terminar, **cerrar esa terminal** (las variables se van con ella).
 
 - En **Network Access** de Atlas tiene que estar `0.0.0.0/0` (sección 2) o la IP de esa compu.
 - **Windows y el DNS SRV:** si falla con `querySrv ECONNREFUSED` (o `ETIMEOUT`) es el DNS que no
-  resuelve registros SRV. Usar la URI **sin `+srv`**, con los 3 hosts del cluster: en Atlas,
-  **Connect → Drivers**, elegir una versión vieja del driver de Node (*2.2.12 or later*) y copiar esa
-  URI. Se ve así (agregarle el password y la base `blackstation`, igual que en la sección 2):
-  ```
-  mongodb://blackstation-api:PASSWORD@ac-xxxx-shard-00-00.xxxxx.mongodb.net:27017,ac-xxxx-shard-00-01.xxxxx.mongodb.net:27017,ac-xxxx-shard-00-02.xxxxx.mongodb.net:27017/blackstation?ssl=true&replicaSet=atlas-xxxx-shard-0&authSource=admin&retryWrites=true&w=majority
-  ```
+  resuelve registros SRV. Usar la URI **sin `+srv`**, la que lista los 3 hosts del cluster:
+  - De dónde sale: en Atlas, **Connect → Drivers**, en *Version* elegir una versión vieja del driver
+    de Node (**2.2.12 or later**). La URI cambia: empieza con `mongodb://` (sin `+srv`) y después del
+    usuario trae los 3 hosts separados por coma, cada uno terminado en `:27017`, y al final
+    `ssl=true`, `replicaSet=…` y `authSource=admin`.
+  - Dónde va la contraseña: igual que en la sección 2, reemplazando el marcador `<db_password>`
+    (antes del `@` que precede al primer host).
+  - Dónde va la base: `blackstation` entre la `/` que sigue al tercer host (`…:27017/`) y el `?`.
+
   Solo para correr el seed: en Render queda la URI con `+srv`.
 
 ### 5.2 En Starter: desde el Shell de Render

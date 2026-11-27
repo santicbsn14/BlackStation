@@ -52,6 +52,7 @@ black-station/
 | `npm run build:api` | Build de `apps/api` con tsup a `apps/api/dist`. |
 | `npm run dev:print` | Levanta `apps/print-server` con `tsx watch` y `apps/print-server/.env`. |
 | `npm run build:print` | Build de `apps/print-server` con tsup a `apps/print-server/dist`. |
+| `npm run pack:print` | `build:print` + release en `apps/print-server/release/` (carpeta y `bs-print-server-<fecha>.zip`) para instalar en el local. |
 | `npm run seed -w @blackstation/api` | Settings + usuario admin (idempotente). `-- --demo` suma el catálogo de prueba. |
 | `npm run seed:prod -w @blackstation/api` | El mismo seed ya compilado (`dist/seed`), sin `tsx` ni `.env`: el de Render. Requiere `build:api`. |
 | `npm run typecheck` | `tsc --noEmit` en todos los workspaces. |
@@ -223,12 +224,12 @@ apps/api/src/
 
 ## apps/print-server
 
-Corre en la compu del local, con la Epson TM-T20IV-L en un puerto serie virtual (COM). PM2 y el
-instalador son de la Etapa 07b.
+Corre en la notebook del local, con la Epson TM-T20IV-L en un puerto serie virtual (COM).
+Instalación y operación: [apps/print-server/README.md](apps/print-server/README.md).
 
 ```
 apps/print-server/src/
-├── index.ts          ← valida env, arma api + impresora + ciclo; SIGINT/SIGTERM terminan el ticket en curso y salen
+├── index.ts          ← valida env, arma api + impresora + ciclo; SIGINT/SIGTERM/mensaje 'shutdown' terminan el ticket en curso y salen
 ├── config/env.ts     ← zod sobre process.env; si falta algo no arranca y dice qué
 ├── api/client.ts     ← fetch con X-Print-Key: getQueue(), ack(id); ApiNetworkError | ApiHttpError {status, code}
 ├── printer/
@@ -253,7 +254,15 @@ el próximo ciclo solo se manda el `ack`, sin reimprimir. Sin confirmación de l
 | `PRINTER_PORT` | Puerto de la impresora (`COM7`). |
 | `POLL_MS` | Entero ≥ 1000, default 3000. |
 
-Se carga con `--env-file` (sin dotenv). `serialport` queda externo en el build (es nativo).
+Se carga con `--env-file` (sin dotenv). En el build todo va bundleado menos `serialport` (es nativo):
+el release solo instala ese paquete (`npm install --omit=dev`).
+
+**PM2** (`ecosystem.config.cjs`, proceso `bs-print`): autorestart con `exp_backoff_restart_delay`, logs
+con fecha en `logs/` (rotan con pm2-logrotate) y cierre por `shutdown_with_message` +
+`kill_timeout: 20000` (en Windows PM2 no manda SIGINT). Arranque con Windows: tarea del Programador
+de tareas (`scripts/instalar-tarea.ps1`, `pm2 resurrect` al iniciar, S4U) con
+`PM2_HOME=C:\BlackStation\.pm2` compartido con la terminal del usuario. `scripts/pack.mjs` arma el
+release.
 
 ## packages/shared
 

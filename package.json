@@ -16,6 +16,7 @@
     "build:api": "npm run build -w @blackstation/api",
     "dev:print": "npm run dev -w @blackstation/print-server",
     "build:print": "npm run build -w @blackstation/print-server",
+    "pack:print": "node apps/print-server/scripts/pack.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
