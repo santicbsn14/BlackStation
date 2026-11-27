@@ -6,9 +6,9 @@
 .DESCRIPTION
   pm2 startup no funciona en Windows. Esta tarea corre `pm2 resurrect` al iniciar el sistema
   (30 s de demora, para que levanten la red y el USB), con el usuario actual, sin necesidad de
-  iniciar sesión (S4U, no guarda la contraseña) y con privilegios máximos.
+  iniciar sesion (S4U, no guarda la contrasena) y con privilegios maximos.
 
-  También deja la variable de usuario PM2_HOME=C:\BlackStation\.pm2, así la tarea y la terminal
+  Tambien deja la variable de usuario PM2_HOME=C:\BlackStation\.pm2, asi la tarea y la terminal
   del usuario usan el mismo daemon de PM2.
 
   Correrlo desde la cuenta del usuario del local, con "Ejecutar como administrador".
@@ -42,7 +42,7 @@ New-Item -ItemType Directory -Force -Path $Pm2Home | Out-Null
 
 $pm2 = (Get-Command pm2.cmd -ErrorAction SilentlyContinue).Source
 if (-not $pm2) {
-  throw 'No se encontró pm2. Instalarlo con "npm i -g pm2" (desde esta misma cuenta) y volver a correr el script.'
+  throw 'No se encontro pm2. Instalarlo con "npm i -g pm2" (desde esta misma cuenta) y volver a correr el script.'
 }
 
 if (-not (Test-Path (Join-Path $Pm2Home 'dump.pm2'))) {
@@ -51,7 +51,7 @@ if (-not (Test-Path (Join-Path $Pm2Home 'dump.pm2'))) {
 
 $usuario = "$env:USERDOMAIN\$env:USERNAME"
 
-# La tarea no carga las variables del usuario: PM2_HOME va explícita en la acción.
+# La tarea no carga las variables del usuario: PM2_HOME va explicita en la accion.
 $accion = New-ScheduledTaskAction -Execute 'cmd.exe' `
   -Argument "/c set `"PM2_HOME=$Pm2Home`" && `"$pm2`" resurrect"
 
@@ -60,7 +60,7 @@ $disparador.Delay = 'PT30S'
 
 $principal = New-ScheduledTaskPrincipal -UserId $usuario -LogonType S4U -RunLevel Highest
 
-# Notebook: que corra y no se corte con batería; sin límite de tiempo.
+# Notebook: que corra y no se corte con bateria; sin limite de tiempo.
 $opciones = New-ScheduledTaskSettingsSet `
   -AllowStartIfOnBatteries `
   -DontStopIfGoingOnBatteries `
