@@ -2,7 +2,9 @@
 
 Guía paso a paso para dejar Black Station andando en producción:
 
-- **API** (`apps/api`) → Render, Web Service, plan Starter.
+- **API** (`apps/api`) → Render, Web Service. **Hoy está en el plan Free**; pasa a **Starter** cuando la
+  clienta cargue la tarjeta (servicio → **Settings → Instance Type** → Starter). No hace falta
+  redeployar ni cambiar nada más.
 - **Web** (`apps/web`) → Render, Static Site (gratis).
 - **Base** → MongoDB Atlas M0. **Imágenes** → Cloudinary. **Monitoreo** → UptimeRobot.
 
@@ -23,7 +25,7 @@ Crear con el email de la clienta (idealmente uno del negocio, no personal):
 
 | Servicio | Para qué | Plan | Santiago |
 |---|---|---|---|
-| [Render](https://render.com) | API + web | Starter para la API (pago, con tarjeta de la clienta). El Static Site es gratis. | Workspace → **Settings → Members → Invite**, rol **Admin**. |
+| [Render](https://render.com) | API + web | API: hoy Free; Starter (pago, con tarjeta de la clienta) cuando la cargue. El Static Site es gratis. | Workspace → **Settings → Members → Invite**, rol **Admin**. |
 | [MongoDB Atlas](https://www.mongodb.com/atlas) | Base de datos | M0 (gratis) | Organización → **Access Manager → Invite to Organization**, rol **Organization Owner** (o Project Owner del proyecto "Black Station"). |
 | [Cloudinary](https://cloudinary.com) | Fotos de productos | Free | **Settings → Users → Add user**, si el plan lo permite. Si no, Santiago no hace falta: solo se usan las credenciales. |
 | [UptimeRobot](https://uptimerobot.com) | Avisar si la API se cae | Free | No hace falta invitarlo: se agrega su email como contacto de alerta (sección 9). |
@@ -47,7 +49,7 @@ Activá la verificación en dos pasos en las cuatro cuentas.
    - Role: **Read and write to any database**.
    - **Anotar:** usuario y password.
 4. **Network Access** → **Add IP Address** → **Allow access from anywhere** (`0.0.0.0/0`).
-   Render Starter no tiene una IP de salida fija, así que no se puede restringir por IP. La
+   Render (Free o Starter) no tiene una IP de salida fija, así que no se puede restringir por IP. La
    protección es el usuario + password de la base.
 5. **Database → Connect → Drivers** → copiá la URI. Se ve así:
    ```
@@ -97,7 +99,12 @@ Activá la verificación en dos pasos en las cuatro cuentas.
 | Root Directory | *(vacío: la raíz del monorepo)* |
 | Build Command | `npm ci --include=dev && npm run build:api` |
 | Start Command | `npm run start -w @blackstation/api` |
-| Instance Type | **Starter** |
+| Instance Type | **Free** hoy; **Starter** cuando la clienta cargue la tarjeta (ver abajo). |
+
+**Free vs. Starter:** en Free el servicio se duerme después de unos 15 minutos sin tráfico y el
+primer pedido tarda ~1 minuto en despertarlo; el monitor de UptimeRobot (sección 9) le pega cada 5
+minutos y lo mantiene despierto. Free tampoco tiene **Shell** (el seed se corre desde una compu,
+sección 5). Para pasar a Starter: **Settings → Instance Type → Starter**.
 
 **Por qué `--include=dev`:** como el servicio tiene `NODE_ENV=production`, `npm ci` saltearía las
 devDependencies, y `tsup` (el que compila la API) es una devDependency. En runtime no se usa nada
@@ -171,26 +178,65 @@ API escuchando en el puerto 10000 (production).
 Crea `settings` con los valores por defecto y el usuario admin. Se corre **una vez** (es
 idempotente: correrlo de nuevo no pisa `settings` y solo actualiza nombre y contraseña del admin).
 
-1. En el servicio de la API → pestaña **Shell** (disponible en el plan Starter). Arranca en la raíz
-   del repo, con las variables del servicio ya cargadas.
+### 5.1 En Free (hoy): desde una compu local
+
+En Free no hay **Shell**. El seed se corre desde una compu con el repo clonado, contra Atlas, con la
+`MONGODB_URI` de producción (sección 2). Es el único caso en que una compu local apunta a la base de
+producción: las variables van **solo en esa terminal**, nunca en `apps/api/.env`.
+
+En PowerShell, desde la raíz del repo:
+
+```powershell
+npm ci
+npm run build:api
+$env:MONGODB_URI = 'URI-DE-PRODUCCION'
+$env:SEED_ADMIN_USUARIO = 'admin'
+$env:SEED_ADMIN_PASSWORD = 'CONTRASEÑA-LARGA'
+$env:SEED_ADMIN_NOMBRE = 'Black Station'
+npm run seed:prod -w @blackstation/api
+```
+
+Al terminar, **cerrar esa terminal** (las variables se van con ella).
+
+- En **Network Access** de Atlas tiene que estar `0.0.0.0/0` (sección 2) o la IP de esa compu.
+- **Windows y el DNS SRV:** si falla con `querySrv ECONNREFUSED` (o `ETIMEOUT`) es el DNS que no
+  resuelve registros SRV. Usar la URI **sin `+srv`**, con los 3 hosts del cluster: en Atlas,
+  **Connect → Drivers**, elegir una versión vieja del driver de Node (*2.2.12 or later*) y copiar esa
+  URI. Se ve así (agregarle el password y la base `blackstation`, igual que en la sección 2):
+  ```
+  mongodb://blackstation-api:PASSWORD@ac-xxxx-shard-00-00.xxxxx.mongodb.net:27017,ac-xxxx-shard-00-01.xxxxx.mongodb.net:27017,ac-xxxx-shard-00-02.xxxxx.mongodb.net:27017/blackstation?ssl=true&replicaSet=atlas-xxxx-shard-0&authSource=admin&retryWrites=true&w=majority
+  ```
+  Solo para correr el seed: en Render queda la URI con `+srv`.
+
+### 5.2 En Starter: desde el Shell de Render
+
+1. En el servicio de la API → pestaña **Shell**. Arranca en la raíz del repo, con las variables del
+   servicio ya cargadas.
 2. Correr, en **una sola línea**, con el usuario y la contraseña que va a usar la clienta:
    ```sh
    SEED_ADMIN_USUARIO=admin SEED_ADMIN_PASSWORD='CONTRASEÑA-LARGA' SEED_ADMIN_NOMBRE="Black Station" npm run seed:prod -w @blackstation/api
    ```
    - La contraseña entre comillas simples si tiene símbolos.
-   - **Sin `--demo`**: el catálogo real lo carga la clienta desde el panel.
-3. Tiene que imprimir:
-   ```
-   Índices sincronizados.
-   settings creado.
-   Usuario "admin" actualizado.
-   ```
-4. Verificar:
-   - `https://<api>.onrender.com/health` → `{ "ok": true, … }`.
-   - Login desde el panel (después de la sección 6): `https://<web>.onrender.com/admin/login`.
+
+### 5.3 Resultado
+
+En los dos casos va **sin `--demo`**: el catálogo real lo carga la clienta desde el panel. Tiene que
+imprimir:
+
+```
+Índices sincronizados.
+settings creado.
+Usuario "admin" actualizado.
+```
+
+Verificar:
+
+- `https://<api>.onrender.com/health` → `{ "ok": true, … }`.
+- Login desde el panel (después de la sección 6): `https://<web>.onrender.com/admin/login`.
 
 `seed:prod` corre el seed **ya compilado** (`apps/api/dist/seed`): en Render no hay `tsx`. Por eso
-necesita que el build esté hecho, cosa que en el Shell del servicio ya pasó.
+necesita que el build esté hecho: en el Shell del servicio ya pasó; en una compu local es el
+`npm run build:api` de 5.1.
 
 Para cambiar la contraseña del admin más adelante: el mismo comando con la nueva contraseña.
 
@@ -295,6 +341,10 @@ El log no muestra usuario, contraseña ni teléfono: solo IPs.
 
 Como `/health` devuelve 503 si se cae la conexión con Mongo, el monitor avisa también si el
 problema es la base, no solo la API.
+
+En el plan **Free** el monitor cumple además otra función: el chequeo cada 5 minutos mantiene
+despierta la API (Free la duerme después de ~15 minutos sin tráfico). Cuando pase a Starter deja de
+hacer falta para eso, pero se mantiene por las alertas.
 
 ---
 

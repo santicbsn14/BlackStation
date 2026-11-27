@@ -11,10 +11,12 @@
 | 03 | App pública: catálogo, carrito, checkout y seguimiento del pedido | ✅ Cerrada — [Demo 1](https://black-station-web.vercel.app/), diseño aprobado por la clienta |
 | 03c | Repaso antes de enviar + cancelación por el cliente | ✅ Cerrada |
 | 04 | Panel: login, comanda, catálogo, franjas, clientes y ajustes (+ services/mocks admin) | ✅ Cerrada — Demo 2 aprobada por la clienta con el ajuste de 04e |
-| 05 | API (`apps/api`): Express por capas, MongoDB, auth y job de vencimiento | En curso — 05a a 05f cerradas; falta deployar siguiendo [DEPLOY.md](DEPLOY.md) |
-| 06 | Reglas de reputación de clientes | Pendiente |
-| 07 | Print server (`apps/print-server`): ESC/POS + PM2 | Pendiente |
-| 08 | Pulido y salida a producción (marca definitiva, settings reales) | Pendiente |
+| 05 | API (`apps/api`): Express por capas, MongoDB, auth y job de vencimiento | ✅ Cerrada (en producción) — deploy siguiendo [DEPLOY.md](DEPLOY.md) |
+| 07 | Print server (`apps/print-server`): ESC/POS + PM2 | En curso — 07a (núcleo) hecho, prueba con la impresora real pendiente; falta 07b (PM2 e instalación) |
+| 06 | Reglas de reputación de clientes | Pendiente (después de 07) |
+| 08 | Pulido y salida a producción (marca definitiva, settings reales) | Pendiente (después de 06) |
+
+Orden de lo que falta: **07 → 06 → 08**.
 
 ## Documentos
 
@@ -38,6 +40,58 @@
 En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
+
+### 2026-11-27 — Etapa 07a: print server (núcleo) + docs del deploy
+- **Docs:** tabla de etapas (05 cerrada en producción; orden 07 → 06 → 08), entrada del deploy de
+  la Etapa 05 (abajo). `DEPLOY.md`: la API está en Free y pasa a Starter con la tarjeta de la clienta
+  (Settings → Instance Type); en Free no hay Shell y el seed se corre desde una compu local contra
+  Atlas (en Windows, URI sin `+srv` si falla el DNS SRV); UptimeRobot además mantiene despierta la
+  API. `CLAUDE.md`: `npm run build` es el del Static Site de Render, comandos `dev:print` /
+  `build:print` y sección `apps/print-server`.
+- **`apps/print-server`** (`@blackstation/print-server`): env con zod (`API_URL`, `PRINT_KEY`,
+  `PRINTER_PORT`, `POLL_MS`) cargado con `--env-file`; cliente de la API con `fetch` +
+  `X-Print-Key` + timeout de 15 s y errores tipados (red/timeout vs HTTP con `status` y `code`);
+  `ticketABytes` (ESC/POS en CP850 con `node-thermal-printer`); `Impresora` con `serialport`
+  (`DLE EOT 1/2` con 2 s, `GS r 1` con 15 s, abre y cierra el puerto en cada uso); ciclo con
+  `pendientesAck`, espera progresiva 3/6/12/30 s, 401 → 60 s y cierre limpio con SIGINT/SIGTERM.
+  Logs solo de cambios de estado y una línea por ticket, sin datos del cliente.
+- Raíz: scripts `dev:print` y `build:print`; ESLint con globals de Node en `apps/print-server`.
+  `.env.example` con las 4 variables (`.env` ya estaba ignorado).
+- Tests del print server: 45 (env 8, ESC/POS 15, cliente 5, ciclo 17).
+- Verificado sin impresora: el `dist` sin `.env` no arranca y lista lo que falta; contra una API
+  de mentira con `PRINTER_PORT=COM99` loguea "PRINT_KEY inválida" con el 401 e "impresora sin
+  conexión" una sola vez; `ticketABytes` bundleado da los mismos bytes que en los tests.
+- typecheck, lint, test, `build` y `build:print` pasan.
+- **Desvíos:**
+  - `node-thermal-printer` arma todos los bytes salvo dos. `ESC @` va con `add()` porque
+    `initHardware()` existe pero no está en sus tipos. El corte `GS V 66 3` va con `add()` porque
+    su `partialCut()` manda `ESC d 4` ×2 + `GS V 1` + `ESC @`. Se usa `breakLine: NONE` para que
+    no meta saltos de línea a las 48 columnas. El texto se limpia antes: si un carácter no está en
+    CP850, la librería cambia de codepage sola.
+  - Los caracteres de control del texto (salto de línea, tab, `ESC`) pasan a espacio, para que no
+    lleguen comandos a la impresora desde una aclaración.
+  - `ack` con otro error HTTP que no sea 401, 404 ni `409 NOT_CONFIRMED` (por ejemplo un 500) se
+    trata como error de la API: el pedido queda en `pendientesAck` y corre la espera progresiva.
+  - Error de `GS r 1` y "impresora fuera de línea/sin conexión": el próximo ciclo es a `POLL_MS`
+    (la espera progresiva es solo para la API).
+  - Baud rate fijo en 38400. Con el COM virtual por USB no se usa.
+  - `vitest.config.ts` (environment node), como el de la api.
+- **Sin verificar** (necesitan la impresora en `COM7` y la API local): todas las pruebas manuales del
+  brief: confirmar un pedido y que salga en ≤ 5 s y figure impreso en el panel; reimprimir;
+  impresora apagada que al prenderla imprime lo acumulado; tapa abierta con el motivo en el log;
+  wifi apagado con espera progresiva y recuperación; pedido cancelado con la impresora apagada que
+  no sale. Tampoco el cierre con Ctrl+C en la consola de Windows.
+
+### Etapa 05: deploy a producción (hecho a mano; se registra el 2026-11-27)
+- Deploy hecho a mano siguiendo [DEPLOY.md](DEPLOY.md).
+- **API** en Render, Web Service plan **Free**, región Virginia. Pasa a Starter cuando la clienta
+  cargue la tarjeta.
+- **Web** en **Render Static Site**.
+- **Base:** Atlas M0 en AWS N. Virginia, base `blackstation`. Cloudinary y UptimeRobot en cuentas de
+  la clienta.
+- `TRUST_PROXY=1` verificado (sección 8 de DEPLOY). Probado con un pedido real desde el celular.
+  `PRINT_KEY` de producción generada.
+- Los pedidos de prueba quedaron en el historial de ese día.
 
 ### 2026-10-19 — Etapa 05f: preparación para producción
 - `apps/api`: env `TRUST_PROXY` (entero ≥ 0, default 1) reemplaza el `trust proxy` fijo; con `-1`

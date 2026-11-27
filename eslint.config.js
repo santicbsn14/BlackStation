@@ -58,7 +58,7 @@ export default defineConfig(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['apps/api/**/*.ts'],
+    files: ['apps/api/**/*.ts', 'apps/print-server/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
 );

@@ -34,13 +34,13 @@ black-station/
 ├── apps/
 │   ├── web/                ← React + Vite: app pública + panel (/admin)
 │   ├── api/                ← Express 5 por capas + Mongoose (Etapa 05)
-│   └── print-server/       ← ESC/POS + PM2 (Etapa 07, todavía no existe)
+│   └── print-server/       ← cola de impresión → ESC/POS por puerto serie (Etapa 07)
 └── packages/
     └── shared/             ← @blackstation/shared: tipos de la API, enums, utils puras
 ```
 
 - `apps/*` nunca se importan entre sí. Lo común va a `packages/shared`.
-- `shared` se consume como **TS fuente** (sin build). La api lo bundlea con `tsup` (`noExternal`).
+- `shared` se consume como **TS fuente** (sin build). La api y el print server lo bundlean con `tsup` (`noExternal`).
 
 ### Comandos (desde la raíz)
 
@@ -48,13 +48,15 @@ black-station/
 |---|---|
 | `npm run dev` | Levanta `apps/web`. |
 | `npm run dev:api` | Levanta `apps/api` con `tsx watch` y `apps/api/.env`. |
-| `npm run build` | Build de `apps/web` (es el que usa Vercel; no suma la api). |
+| `npm run build` | Build de `apps/web` (es el que usa el Static Site de Render; Vercel queda solo para la demo con mocks). No suma la api. |
 | `npm run build:api` | Build de `apps/api` con tsup a `apps/api/dist`. |
+| `npm run dev:print` | Levanta `apps/print-server` con `tsx watch` y `apps/print-server/.env`. |
+| `npm run build:print` | Build de `apps/print-server` con tsup a `apps/print-server/dist`. |
 | `npm run seed -w @blackstation/api` | Settings + usuario admin (idempotente). `-- --demo` suma el catálogo de prueba. |
 | `npm run seed:prod -w @blackstation/api` | El mismo seed ya compilado (`dist/seed`), sin `tsx` ni `.env`: el de Render. Requiere `build:api`. |
 | `npm run typecheck` | `tsc --noEmit` en todos los workspaces. |
 | `npm run lint` | ESLint en todo el repo. |
-| `npm run test` | Vitest (`packages/shared` y `apps/api`, este con mongodb-memory-server). |
+| `npm run test` | Vitest (`packages/shared`, `apps/api` con mongodb-memory-server y `apps/print-server` con fakes). |
 | `npm run format` | Prettier. |
 
 ## TypeScript
@@ -218,6 +220,40 @@ apps/api/src/
 | `FORCE_OPEN` | Default `false`. Ignora horarios; con `NODE_ENV=production` no arranca. |
 | `TRUST_PROXY` | Entero ≥ 0, default `1`. Proxies delante de la API (`trust proxy` de Express → `req.ip`). |
 | `SEED_ADMIN_USUARIO`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NOMBRE` | Solo el seed (las valida él). |
+
+## apps/print-server
+
+Corre en la compu del local, con la Epson TM-T20IV-L en un puerto serie virtual (COM). PM2 y el
+instalador son de la Etapa 07b.
+
+```
+apps/print-server/src/
+├── index.ts          ← valida env, arma api + impresora + ciclo; SIGINT/SIGTERM terminan el ticket en curso y salen
+├── config/env.ts     ← zod sobre process.env; si falta algo no arranca y dice qué
+├── api/client.ts     ← fetch con X-Print-Key: getQueue(), ack(id); ApiNetworkError | ApiHttpError {status, code}
+├── printer/
+│   ├── types.ts      ← interfaz Impresora (estado, imprimir), EstadoImpresora, ErrorImpresion
+│   ├── escpos.ts     ← ticketABytes(TicketLinea[]): Buffer (node-thermal-printer, CP850)
+│   └── serial.ts     ← Impresora con serialport: DLE EOT 1/2 para el estado, GS r 1 para confirmar
+├── loop.ts           ← createPrintLoop: el ciclo de impresión
+└── lib/log.ts        ← una línea con hora por evento
+```
+
+**Ciclo** (`setTimeout` encadenado, nunca superpuestos): `getQueue()` → por cada pedido, en orden:
+`estado()` (si no está lista corta el ciclo sin imprimir) → `imprimir()` (espera la respuesta de
+`GS r 1`: el ticket salió) → `ack`. Si el `ack` falla por red, el id queda en `pendientesAck` y en
+el próximo ciclo solo se manda el `ack`, sin reimprimir. Sin confirmación de la impresora no hay
+`ack` (un duplicado es aceptable; un ticket perdido no). Errores de red o de la API: espera 3 → 6 →
+12 → 30 s; 401: 60 s. Logs solo de cambios de estado y uno por ticket, sin datos del cliente.
+
+| Variable | Uso |
+|---|---|
+| `API_URL` | URL de la API, sin barra final. |
+| `PRINT_KEY` | La misma de la API. Mínimo 32 caracteres. |
+| `PRINTER_PORT` | Puerto de la impresora (`COM7`). |
+| `POLL_MS` | Entero ≥ 1000, default 3000. |
+
+Se carga con `--env-file` (sin dotenv). `serialport` queda externo en el build (es nativo).
 
 ## packages/shared
 
