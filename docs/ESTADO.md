@@ -12,7 +12,7 @@
 | 03c | Repaso antes de enviar + cancelación por el cliente | ✅ Cerrada |
 | 04 | Panel: login, comanda, catálogo, franjas, clientes y ajustes (+ services/mocks admin) | ✅ Cerrada — Demo 2 aprobada por la clienta con el ajuste de 04e |
 | 05 | API (`apps/api`): Express por capas, MongoDB, auth y job de vencimiento | ✅ Cerrada (en producción) — deploy siguiendo [DEPLOY.md](DEPLOY.md) |
-| 07 | Print server (`apps/print-server`): ESC/POS + PM2 | En curso — 07a (núcleo) y 07b (PM2, arranque e instalación) hechos; faltan las pruebas con la impresora real y PM2 en la compu |
+| 07 | Print server (`apps/print-server`): ESC/POS + PM2 | En curso — probado en la compu de Santiago; falta la instalación en el local |
 | 06 | Reglas de reputación de clientes | Pendiente (después de 07) |
 | 08 | Pulido y salida a producción (marca definitiva, settings reales) | Pendiente (después de 06) |
 
@@ -40,6 +40,26 @@ Orden de lo que falta: **07 → 06 → 08**.
 En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
+
+### 2026-11-28 — Etapa 07: prueba completa en la compu de Santiago
+- Instalado desde el zip según el [README del print server](../apps/print-server/README.md), con
+  PM2 y la tarea de Windows. TM-T20IV-L en `COM7`, API local con `FORCE_OPEN`.
+- Verificado:
+  - pedido confirmado → sale el ticket y figura impreso en el panel;
+  - reimprimir;
+  - impresora apagada → al prenderla imprime lo acumulado;
+  - tapa abierta → no imprime, y al cerrarla sale;
+  - pedido cancelado con la impresora apagada → no sale;
+  - API caída → un solo log, y `conexión recuperada` al volver;
+  - matar el proceso → PM2 lo levanta (↺ 1);
+  - `pm2 stop` justo después de confirmar → el ticket sale completo;
+  - reinicio sin iniciar sesión → la tarea lo levanta, `pm2 status` da online desde la terminal e
+    imprime.
+- **Desvío:** con la tapa abierta la TM-T20IV-L no responde a `DLE EOT`, así que el log dice
+  `impresora sin conexión: no respondió al estado` en vez de `impresora fuera de línea: tapa_abierta`.
+  El comportamiento es el correcto (no imprime y sale al cerrarla). En el README, la fila de
+  `impresora sin conexión` de Problemas comunes suma la tapa abierta.
+- Sin cambios de código.
 
 ### 2026-11-28 — Etapa 07d: el COM virtual de Epson no soporta drain
 - `apps/print-server/src/printer/serial.ts`: `escribir()` ya no llama a `drain` (en el COM del TM
@@ -104,12 +124,8 @@ En Vercel las mismas variables van en el dashboard.
     unos 7 días si no hay rotaciones por tamaño.
   - `apps/api/.env.example` todavía tiene una URI de ejemplo de la forma `usuario:password@…`. No
     se tocó porque el brief excluye cambios en la API.
-- **Sin verificar** (PM2 no está instalado en la compu de desarrollo y falta la impresora): todo lo
-  de PM2 (`pm2 start` + `pm2 save` e imprimir; que PM2 levante el proceso si se mata; `pm2 stop`
-  mientras imprime; reinicio de Windows con la tarea y `pm2 status` desde la terminal; fecha en
-  `pm2 logs` y pm2-logrotate activo) y las pruebas pendientes de la 07a (ticket en ≤ 5 s e impreso
-  en el panel, reimprimir, impresora apagada, tapa abierta, wifi apagado, pedido cancelado con la
-  impresora apagada).
+- **Sin verificar:** la fecha en `pm2 logs` y pm2-logrotate activo. El resto de PM2 y la tarea se
+  probó el 2026-11-28 (ver "Etapa 07: prueba completa en la compu de Santiago").
 
 ### 2026-11-27 — Etapa 07a: print server (núcleo) + docs del deploy
 - **Docs:** tabla de etapas (05 cerrada en producción; orden 07 → 06 → 08), entrada del deploy de
@@ -146,11 +162,10 @@ En Vercel las mismas variables van en el dashboard.
     (la espera progresiva es solo para la API).
   - Baud rate fijo en 38400. Con el COM virtual por USB no se usa.
   - `vitest.config.ts` (environment node), como el de la api.
-- **Sin verificar** (necesitan la impresora en `COM7` y la API local): todas las pruebas manuales del
-  brief: confirmar un pedido y que salga en ≤ 5 s y figure impreso en el panel; reimprimir;
-  impresora apagada que al prenderla imprime lo acumulado; tapa abierta con el motivo en el log;
-  wifi apagado con espera progresiva y recuperación; pedido cancelado con la impresora apagada que
-  no sale. Tampoco el cierre con Ctrl+C en la consola de Windows.
+- **Sin verificar:** que el ticket salga en ≤ 5 s (no se midió), la espera progresiva con el wifi
+  apagado (se probó la API caída: un solo log y la recuperación) y el cierre con Ctrl+C en la
+  consola de Windows. El resto de las pruebas manuales se hizo el 2026-11-28 (ver "Etapa 07: prueba
+  completa en la compu de Santiago"); con la tapa abierta el log no da el motivo (ver el desvío ahí).
 
 ### Etapa 05: deploy a producción (hecho a mano; se registra el 2026-11-27)
 - Deploy hecho a mano siguiendo [DEPLOY.md](DEPLOY.md).

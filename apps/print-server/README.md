@@ -154,13 +154,13 @@ El `.env` y `logs\` **no se tocan**.
 
 ## Problemas comunes
 
-| Síntoma                                             | Qué hacer                                                                                             |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| No imprime                                          | `pm2 logs bs-print` y buscar el último mensaje.                                                       |
-| `impresora sin conexión: <motivo>`                  | USB desenchufado, COM equivocado o impresora apagada. Al reconectarla imprime lo que estaba en cola.  |
-| `impresora sin conexión: ... Access denied`         | Otro programa tiene el COM abierto (utilidad de Epson, terminal serie): cerrarlo.                     |
-| `impresora fuera de línea: <motivo>`                | Tapa abierta, sin papel o error: resolverlo y sigue sola.                                             |
-| `PRINT_KEY inválida`                                | Revisar `PRINT_KEY` en el `.env` (tiene que ser la de la API de producción) y `pm2 restart bs-print`. |
-| `sin conexión con la API`                           | Sin internet o la API caída. Reintenta sola; al volver dice `conexión recuperada`.                    |
-| Cambió el COM (otro puerto USB, driver reinstalado) | Corregir `PRINTER_PORT` en el `.env` y `pm2 restart bs-print`.                                        |
-| `pm2 status` no muestra `bs-print`                  | Revisar que `$env:PM2_HOME` sea `C:\BlackStation\.pm2` (terminal nueva). Si falta: paso 5 de nuevo.   |
+| Síntoma                                             | Qué hacer                                                                                                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| No imprime                                          | `pm2 logs bs-print` y buscar el último mensaje.                                                                                                              |
+| `impresora sin conexión: <motivo>`                  | USB desenchufado, COM equivocado, impresora apagada o tapa abierta (con la tapa abierta no responde al estado). Al resolverlo imprime lo que estaba en cola. |
+| `impresora sin conexión: ... Access denied`         | Otro programa tiene el COM abierto (utilidad de Epson, terminal serie): cerrarlo.                                                                            |
+| `impresora fuera de línea: <motivo>`                | Tapa abierta, sin papel o error: resolverlo y sigue sola.                                                                                                    |
+| `PRINT_KEY inválida`                                | Revisar `PRINT_KEY` en el `.env` (tiene que ser la de la API de producción) y `pm2 restart bs-print`.                                                        |
+| `sin conexión con la API`                           | Sin internet o la API caída. Reintenta sola; al volver dice `conexión recuperada`.                                                                           |
+| Cambió el COM (otro puerto USB, driver reinstalado) | Corregir `PRINTER_PORT` en el `.env` y `pm2 restart bs-print`.                                                                                               |
+| `pm2 status` no muestra `bs-print`                  | Revisar que `$env:PM2_HOME` sea `C:\BlackStation\.pm2` (terminal nueva). Si falta: paso 5 de nuevo.                                                          |
