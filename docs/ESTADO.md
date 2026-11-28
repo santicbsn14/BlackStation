@@ -41,6 +41,15 @@ En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
 
+### 2026-11-28 — Etapa 07c: DNS públicos para Mongo en Windows
+- `apps/api/src/db/connect.ts`: en Windows (`process.platform === 'win32'`) usa `1.1.1.1` y
+  `8.8.8.8` (`dns` y `dns.promises`) antes de conectar, así `mongodb+srv://` resuelve el SRV. En
+  Linux (Render) no cambia nada. Lo usan la API y el seed.
+- `apps/api/.env.example`: la URI de ejemplo pasó a un marcador con un comentario de dónde sale en
+  Atlas. `DEPLOY.md`: sacada la alternativa de la URI sin `+srv` para el seed desde Windows.
+- Verificado: typecheck, lint, test y `build:api` pasan; en Windows, `npm run dev:api` con la URI
+  `+srv` de desarrollo conecta y `/health` da 200.
+
 ### 2026-11-27 — Etapa 07b: PM2, arranque con Windows, empaquetado e instalación
 - `apps/print-server/ecosystem.config.cjs`: proceso `bs-print` con `--env-file=.env`, autorestart
   con `exp_backoff_restart_delay`, sin watch, logs en `logs/` con fecha y hora, `windowsHide`,
