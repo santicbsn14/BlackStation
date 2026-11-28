@@ -3,7 +3,8 @@ export type MotivoFueraDeLinea = (typeof MOTIVOS_FUERA_DE_LINEA)[number];
 
 export type EstadoImpresora =
   | { tipo: 'lista' }
-  | { tipo: 'sin_conexion' }
+  /** `motivo`: por qué, si se sabe (error del puerto, sin respuesta). */
+  | { tipo: 'sin_conexion'; motivo?: string }
   /** `motivos` vacío: está fuera de línea pero no contestó el motivo. */
   | { tipo: 'fuera_de_linea'; motivos: MotivoFueraDeLinea[] };
 

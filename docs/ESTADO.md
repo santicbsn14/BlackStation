@@ -41,6 +41,18 @@ En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
 
+### 2026-11-28 — Etapa 07d: el COM virtual de Epson no soporta drain
+- `apps/print-server/src/printer/serial.ts`: `escribir()` ya no llama a `drain` (en el COM del TM
+  Virtual Port Driver falla con "Unknown error code 50" y todo quedaba como "sin conexión").
+  Resuelve con el callback de `write`; la confirmación sigue siendo `DLE EOT` / `GS r 1`.
+- `sin_conexion` lleva `motivo` (error del puerto o "no respondió al estado") y el log lo muestra:
+  `impresora sin conexión: <motivo>`, solo cuando cambia. Fila nueva en el README para `Access denied`.
+- `test/serial.test.ts`: `serialport` mockeado con `vi.mock` (drain que falla, como el real).
+- Verificado: typecheck, lint, test, `build:print` y `pack:print` pasan; en `C:\BlackStation\print-server`
+  actualizado, el log dio `impresora lista` y `#1 (6b0aed773089477441ebd8c1) impreso`.
+- Ojo al correr vitest desde Git Bash: con la ruta en `c:` minúscula todos los suites fallan con
+  `Cannot read properties of undefined (reading 'config')`. Desde PowerShell (`C:`) anda.
+
 ### 2026-11-28 — Etapa 07c: DNS públicos para Mongo en Windows
 - `apps/api/src/db/connect.ts`: en Windows (`process.platform === 'win32'`) usa `1.1.1.1` y
   `8.8.8.8` (`dns` y `dns.promises`) antes de conectar, así `mongodb+srv://` resuelve el SRV. En

@@ -16,7 +16,7 @@ const TIMEOUT_IMPRESION_MS = 15_000;
 const BAUD_RATE = 38_400;
 
 type Puerto = {
-  /** Escribe y espera el drain. */
+  /** Escribe y resuelve con el callback de `write`. */
   escribir(bytes: Buffer): Promise<void>;
   /** Siguiente byte recibido, o `null` si no llega en `ms`. */
   leerByte(ms: number): Promise<number | null>;
@@ -50,8 +50,10 @@ async function conPuerto<T>(path: string, fn: (puerto: Puerto) => Promise<T>): P
 
   const puerto: Puerto = {
     async escribir(bytes) {
+      // Sin `drain`: el COM virtual del TM Virtual Port Driver no soporta FlushFileBuffers
+      // ("Unknown error code 50"). La confirmación real es la respuesta de la impresora
+      // (DLE EOT en `estado()`, GS r 1 en `imprimir()`).
       await promesa((cb) => port.write(bytes, (error) => cb(error)));
-      await promesa((cb) => port.drain(cb));
     },
     leerByte(ms) {
       const byte = recibidos.shift();
@@ -87,7 +89,7 @@ async function leerEstado(puerto: Puerto): Promise<EstadoImpresora> {
   await puerto.vaciarEntrada();
   await puerto.escribir(DLE_EOT_1);
   const estado = await puerto.leerByte(TIMEOUT_ESTADO_MS);
-  if (estado === null) return { tipo: 'sin_conexion' };
+  if (estado === null) return { tipo: 'sin_conexion', motivo: 'no respondió al estado' };
   // En línea responde 0x16; el bit 3 en 1 es fuera de línea.
   if (!bit(estado, 3)) return { tipo: 'lista' };
 
@@ -108,9 +110,12 @@ export function createSerialPrinter(path: string): Impresora {
     async estado() {
       try {
         return await conPuerto(path, leerEstado);
-      } catch {
-        // No se pudo abrir el puerto: USB desenchufado, COM inexistente u ocupado.
-        return { tipo: 'sin_conexion' };
+      } catch (error) {
+        // No se pudo abrir o usar el puerto: USB desenchufado, COM inexistente u ocupado.
+        return {
+          tipo: 'sin_conexion',
+          motivo: error instanceof Error ? error.message : String(error),
+        };
       }
     },
     async imprimir(bytes) {

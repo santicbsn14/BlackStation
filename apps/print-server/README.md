@@ -157,7 +157,8 @@ El `.env` y `logs\` **no se tocan**.
 | Síntoma                                             | Qué hacer                                                                                             |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | No imprime                                          | `pm2 logs bs-print` y buscar el último mensaje.                                                       |
-| `impresora sin conexión`                            | USB desenchufado, COM equivocado o impresora apagada. Al reconectarla imprime lo que estaba en cola.  |
+| `impresora sin conexión: <motivo>`                  | USB desenchufado, COM equivocado o impresora apagada. Al reconectarla imprime lo que estaba en cola.  |
+| `impresora sin conexión: ... Access denied`         | Otro programa tiene el COM abierto (utilidad de Epson, terminal serie): cerrarlo.                     |
 | `impresora fuera de línea: <motivo>`                | Tapa abierta, sin papel o error: resolverlo y sigue sola.                                             |
 | `PRINT_KEY inválida`                                | Revisar `PRINT_KEY` en el `.env` (tiene que ser la de la API de producción) y `pm2 restart bs-print`. |
 | `sin conexión con la API`                           | Sin internet o la API caída. Reintenta sola; al volver dice `conexión recuperada`.                    |

@@ -165,6 +165,21 @@ describe('runCycle', () => {
     expect(t.lineas).toEqual(['ERROR impresora sin conexión', 'impresora lista', '#1 (a) impreso']);
   });
 
+  it('impresora sin conexión con motivo: lo loguea, y de nuevo solo si cambia', async () => {
+    const t = setup();
+    t.apiState.cola = [pedido('a', 1)];
+    t.impState.estado = { tipo: 'sin_conexion', motivo: 'Opening COM7: Access denied' };
+    await t.loop.runCycle();
+    await t.loop.runCycle();
+    t.impState.estado = { tipo: 'sin_conexion', motivo: 'no respondió al estado' };
+    await t.loop.runCycle();
+    expect(t.lineas).toEqual([
+      'ERROR impresora sin conexión: Opening COM7: Access denied',
+      'ERROR impresora sin conexión: no respondió al estado',
+    ]);
+    expect(t.impresora.imprimir).not.toHaveBeenCalled();
+  });
+
   it('impresora fuera de línea: loguea el motivo y no imprime ni manda ack', async () => {
     const t = setup();
     t.apiState.cola = [pedido('a', 1), pedido('b', 2)];

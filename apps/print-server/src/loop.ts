@@ -37,7 +37,9 @@ const MOTIVO_TEXTO: Record<MotivoFueraDeLinea, string> = {
 
 function describirImpresora(estado: EstadoImpresora): string {
   if (estado.tipo === 'lista') return 'impresora lista';
-  if (estado.tipo === 'sin_conexion') return 'impresora sin conexión';
+  if (estado.tipo === 'sin_conexion') {
+    return estado.motivo ? `impresora sin conexión: ${estado.motivo}` : 'impresora sin conexión';
+  }
   const motivo = estado.motivos.map((m) => MOTIVO_TEXTO[m]).join(', ') || 'motivo desconocido';
   return `impresora fuera de línea: ${motivo}`;
 }
