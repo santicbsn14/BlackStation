@@ -199,17 +199,8 @@ npm run seed:prod -w @blackstation/api
 Al terminar, **cerrar esa terminal** (las variables se van con ella).
 
 - En **Network Access** de Atlas tiene que estar `0.0.0.0/0` (sección 2) o la IP de esa compu.
-- **Windows y el DNS SRV:** si falla con `querySrv ECONNREFUSED` (o `ETIMEOUT`) es el DNS que no
-  resuelve registros SRV. Usar la URI **sin `+srv`**, la que lista los 3 hosts del cluster:
-  - De dónde sale: en Atlas, **Connect → Drivers**, en *Version* elegir una versión vieja del driver
-    de Node (**2.2.12 or later**). La URI cambia: empieza con `mongodb://` (sin `+srv`) y después del
-    usuario trae los 3 hosts separados por coma, cada uno terminado en `:27017`, y al final
-    `ssl=true`, `replicaSet=…` y `authSource=admin`.
-  - Dónde va la contraseña: igual que en la sección 2, reemplazando el marcador `<db_password>`
-    (antes del `@` que precede al primer host).
-  - Dónde va la base: `blackstation` entre la `/` que sigue al tercer host (`…:27017/`) y el `?`.
-
-  Solo para correr el seed: en Render queda la URI con `+srv`.
+- **Windows:** se usa la misma URI con `+srv`. La API y el seed, cuando corren en Windows, resuelven
+  el SRV con DNS públicos (`1.1.1.1` y `8.8.8.8`), así que no hace falta otra URI.
 
 ### 5.2 En Starter: desde el Shell de Render
 
