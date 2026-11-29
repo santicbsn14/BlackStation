@@ -10,6 +10,12 @@ export type Customer = {
   noShows: number;
   estado: EstadoCustomer;
   estadoManual: boolean;
+  /** No-shows que todavía cuentan para la reputación (§3.6). */
+  noShowsVigentes: number;
+  /** Entregados desde el pedido más nuevo hasta el primer `no_retiro`. */
+  entregadosSeguidos: number;
+  /** Último cambio de `estado`, por regla o desde el panel. */
+  estadoCambiadoAt: IsoDate | null;
   ultimoPedidoAt: IsoDate | null;
   createdAt: IsoDate;
   updatedAt: IsoDate;

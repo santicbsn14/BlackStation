@@ -20,6 +20,15 @@ const mensajesSchema = new Schema(
   { _id: false },
 );
 
+const reputacionSchema = new Schema(
+  {
+    noShowsTransferencia: { type: Number, required: true },
+    noShowsBloqueo: { type: Number, required: true },
+    entregadosParaLimpiar: { type: Number, required: true },
+  },
+  { _id: false },
+);
+
 const settingsSchema = new Schema(
   {
     horarios: { type: [horarioSchema], required: true },
@@ -33,8 +42,7 @@ const settingsSchema = new Schema(
     titular: { type: String, required: true },
     telefonoLocal: { type: String, required: true },
     mensajes: { type: mensajesSchema, required: true },
-    // Sin forma hasta la Etapa 06.
-    reputacion: { type: Schema.Types.Mixed, required: false },
+    reputacion: { type: reputacionSchema, required: true },
   },
   {
     collection: 'settings',
@@ -43,8 +51,7 @@ const settingsSchema = new Schema(
   },
 );
 
-// `Mixed` se infiere como `any`: se reemplaza por el tipo de shared.
-export type SettingsDoc = Omit<InferSchemaType<typeof settingsSchema>, 'reputacion'> & {
-  reputacion?: Record<string, unknown>;
-};
+// Un documento de antes de la Etapa 06 puede no tener `reputacion`: el mapper completa el default.
+export type SettingsDoc = Omit<InferSchemaType<typeof settingsSchema>, 'reputacion'> &
+  Partial<Pick<InferSchemaType<typeof settingsSchema>, 'reputacion'>>;
 export const SettingsModel = model('Settings', settingsSchema);

@@ -16,6 +16,11 @@ const customerSchema = new Schema(
     noShows: { type: Number, required: true, default: 0 },
     estado: { type: String, enum: [...ESTADOS_CUSTOMER], required: true, default: 'normal' },
     estadoManual: { type: Boolean, required: true, default: false },
+    // Reglas de reputación (§3.6). Documentos de antes de la Etapa 06 pueden no tenerlos: el mapper
+    // los completa con el default hasta el primer recálculo.
+    noShowsVigentes: { type: Number, required: true, default: 0 },
+    entregadosSeguidos: { type: Number, required: true, default: 0 },
+    estadoCambiadoAt: { type: Date, default: null },
     ultimoPedidoAt: { type: Date, default: null },
   },
   { collection: 'customers', timestamps: true, versionKey: false },

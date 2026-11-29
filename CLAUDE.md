@@ -55,6 +55,7 @@ black-station/
 | `npm run pack:print` | `build:print` + release en `apps/print-server/release/` (carpeta y `bs-print-server-<fecha>.zip`) para instalar en el local. |
 | `npm run seed -w @blackstation/api` | Settings + usuario admin (idempotente). `-- --demo` suma el catálogo de prueba. |
 | `npm run seed:prod -w @blackstation/api` | El mismo seed ya compilado (`dist/seed`), sin `tsx` ni `.env`: el de Render. Requiere `build:api`. |
+| `npm run reputacion:recalcular -w @blackstation/api` | Recalcula la reputación de todos los customers (§3.6) con `tsx` + `.env`. Solo pide `MONGODB_URI`. `reputacion:recalcular:prod` es la versión compilada (`dist/scripts`); en producción se corre una vez (DEPLOY.md §5.4). |
 | `npm run typecheck` | `tsc --noEmit` en todos los workspaces. |
 | `npm run lint` | ESLint en todo el repo. |
 | `npm run test` | Vitest (`packages/shared`, `apps/api` con mongodb-memory-server y `apps/print-server` con fakes). |
@@ -196,6 +197,7 @@ apps/api/src/
 ├── middlewares/      ← errorHandler, notFound, validate, requireAdmin (JWT), requirePrintKey (X-Print-Key)
 ├── jobs/
 ├── lib/              ← AppError, clock (now()), texto (normalizarBusqueda, escaparRegex), loginLimiter, logIp
+├── scripts/          ← CLIs de mantenimiento (recalcularReputaciones.ts)
 └── seed/             ← index.ts (CLI) + runSeed.ts + data/*.json (copias de los mocks)
 ```
 
@@ -273,7 +275,7 @@ packages/shared/src/
 ├── transitions.ts    ← tabla de transiciones + puedeTransicionar()
 ├── constants.ts      ← ZONA_HORARIA, ACLARACION_MAX, etc.
 ├── types/            ← common, catalog, orders, slots, customers, settings, auth
-└── utils/            ← telefono, precio, pedido, jornada, ticket (+ tests *.test.ts)
+└── utils/            ← telefono, precio, pedido, jornada, ticket, reputacion (+ tests *.test.ts)
 ```
 
 - Los tipos son el **JSON de la API**, no el documento de Mongo.

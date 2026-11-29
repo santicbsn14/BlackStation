@@ -2,7 +2,11 @@ import { cpSync } from 'node:fs';
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', 'seed/index': 'src/seed/index.ts' },
+  entry: {
+    index: 'src/index.ts',
+    'seed/index': 'src/seed/index.ts',
+    'scripts/recalcularReputaciones': 'src/scripts/recalcularReputaciones.ts',
+  },
   format: 'esm',
   target: 'node24',
   platform: 'node',

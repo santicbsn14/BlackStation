@@ -9,6 +9,8 @@
     "start": "node dist/index.js",
     "seed": "tsx --env-file-if-exists=.env src/seed/index.ts",
     "seed:prod": "node dist/seed/index.js",
+    "reputacion:recalcular": "tsx --env-file-if-exists=.env src/scripts/recalcularReputaciones.ts",
+    "reputacion:recalcular:prod": "node dist/scripts/recalcularReputaciones.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

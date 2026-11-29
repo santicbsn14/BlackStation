@@ -1,4 +1,10 @@
-import { TELEFONO_REGEX, type Horario, type UpdateSettingsRequest } from '@blackstation/shared';
+import {
+  REPUTACION_MAX,
+  TELEFONO_REGEX,
+  type Horario,
+  type Reputacion,
+  type UpdateSettingsRequest,
+} from '@blackstation/shared';
 import { z } from 'zod';
 import { esBooleano, esEntero, esHora, esObjeto, regla, textoRequerido } from './common';
 
@@ -34,6 +40,36 @@ const horariosSchema = z.unknown().transform((valor, ctx) => {
   return resultado;
 });
 
+const REPUTACION_RANGO = `Los valores de reputación tienen que ser enteros entre 0 y ${REPUTACION_MAX}.`;
+const REPUTACION_ORDEN = 'El bloqueo tiene que pedir más no-shows que la transferencia.';
+
+/** §8.4: los tres umbrales enteros 0–99 y, con las dos reglas prendidas, bloqueo > transferencia. */
+function validarReputacion(valor: unknown): Reputacion | string {
+  if (!esObjeto(valor)) return REPUTACION_RANGO;
+  const { noShowsTransferencia, noShowsBloqueo, entregadosParaLimpiar } = valor;
+  const enRango = esEntero(0, REPUTACION_MAX);
+  if (
+    !enRango(noShowsTransferencia) ||
+    !enRango(noShowsBloqueo) ||
+    !enRango(entregadosParaLimpiar)
+  ) {
+    return REPUTACION_RANGO;
+  }
+  if (noShowsTransferencia > 0 && noShowsBloqueo > 0 && noShowsBloqueo <= noShowsTransferencia) {
+    return REPUTACION_ORDEN;
+  }
+  return { noShowsTransferencia, noShowsBloqueo, entregadosParaLimpiar };
+}
+
+const reputacionSchema = z.unknown().transform((valor, ctx) => {
+  const resultado = validarReputacion(valor);
+  if (typeof resultado === 'string') {
+    ctx.addIssue({ code: 'custom', message: resultado });
+    return z.NEVER;
+  }
+  return resultado;
+});
+
 const mensajesSchema = regla(esObjeto, 'Faltan los mensajes.').pipe(
   z.object({
     confirmacion: textoRequerido('Falta el mensaje de confirmación.'),
@@ -43,8 +79,7 @@ const mensajesSchema = regla(esObjeto, 'Faltan los mensajes.').pipe(
 );
 
 /**
- * Body del `PUT /api/admin/settings`. `reputacion` no está: hasta la Etapa 06 se ignora y se
- * conserva la guardada. Los campos de más (`_id`, `updatedAt`) se descartan.
+ * Body del `PUT /api/admin/settings`. Los campos de más (`_id`, `updatedAt`) se descartan.
  */
 export const updateSettingsBodySchema = regla(esObjeto, 'Faltan los ajustes.').pipe(
   z.object({
@@ -62,7 +97,8 @@ export const updateSettingsBodySchema = regla(esObjeto, 'Faltan los ajustes.').p
     cbu: textoRequerido('Falta el CBU.'),
     titular: textoRequerido('Falta el titular.'),
     mensajes: mensajesSchema,
+    reputacion: reputacionSchema,
   }),
-) satisfies z.ZodType<Omit<UpdateSettingsRequest, 'reputacion'>>;
+) satisfies z.ZodType<UpdateSettingsRequest>;
 
 export type UpdateSettingsInput = z.output<typeof updateSettingsBodySchema>;

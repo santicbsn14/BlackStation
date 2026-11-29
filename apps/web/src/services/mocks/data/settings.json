@@ -23,5 +23,6 @@
     "pedirTransferencia": "Hola {nombre}! Recibimos tu pedido #{numero} por {total}. Transferí al alias {alias} y mandanos el comprobante por acá antes de las {vence}, si no el pedido se cancela solo.",
     "recordatorio": "Hola {nombre}! Te recordamos que tu pedido #{numero} es para retirar a las {hora}. ¡Te esperamos!"
   },
+  "reputacion": { "noShowsTransferencia": 1, "noShowsBloqueo": 3, "entregadosParaLimpiar": 5 },
   "updatedAt": "2026-09-01T12:00:00.000Z"
 }

@@ -5,8 +5,8 @@ Cualquier cambio en schemas, validaciones o contratos de la API se refleja prime
 
 - Base de datos: MongoDB.
 - Alcance: colecciones, campos, índices, relaciones, estados, reglas de negocio y endpoints.
-- Fuera de este documento: código, schemas Mongoose, setup del monorepo (Etapa 02) y
-  reglas de reputación (Etapa 06). Ver [Fuera de alcance / pendiente](#11-fuera-de-alcance--pendiente).
+- Fuera de este documento: código, schemas Mongoose y setup del monorepo (Etapa 02). Ver
+  [Fuera de alcance / pendiente](#11-fuera-de-alcance--pendiente).
 
 ---
 
@@ -201,7 +201,10 @@ Si no existe documento, la franja se considera con `ocupados = 0`, `cupoMax = cu
 | `entregados` | number | sí | `0` | |
 | `noShows` | number | sí | `0` | Cancelaciones con motivo `no_retiro`. |
 | `estado` | enum `normal` \| `requiereTransferencia` \| `bloqueado` | sí | `normal` | |
-| `estadoManual` | boolean | sí | `false` | Si es `true`, las reglas automáticas de reputación no modifican `estado`. |
+| `estadoManual` | boolean | sí | `false` | Si es `true`, las reglas automáticas de reputación no modifican `estado` (los contadores de reputación sí se actualizan). |
+| `noShowsVigentes` | number (entero) | sí | `0` | No-shows que todavía cuentan (ver [Reglas de reputación](#reglas-de-reputación)). |
+| `entregadosSeguidos` | number (entero) | sí | `0` | Entregados desde el pedido más nuevo hasta el primer `no_retiro`. |
+| `estadoCambiadoAt` | Date | no | `null` | Se setea cada vez que cambia `estado`, por regla o desde el panel. |
 | `ultimoPedidoAt` | Date | no | `null` | |
 | `nombreBusqueda` | string | sí | — | **Interno, no se expone en la API.** `nombre` en minúsculas y sin tildes (NFD + quitar diacríticos). Lo usa la búsqueda por nombre (§8.5). |
 | `createdAt` / `updatedAt` | Date | sí | auto | |
@@ -216,11 +219,64 @@ un hook de `save`: los `findOneAndUpdate` no lo disparan).
 | Evento | Efecto |
 |---|---|
 | Crear pedido | Upsert por `telefono`; `nombre` = el del pedido; `pedidosTotal++`; `ultimoPedidoAt = now`. |
-| Pedido → `entregado` | `entregados++`. |
-| Pedido → `cancelado` con `no_retiro` | `noShows++`. |
-| Edición desde el panel | Cambia `estado` y/o `estadoManual`. |
+| Pedido → `entregado` | `entregados++`; después, evaluación de reputación. |
+| Pedido → `cancelado` con `no_retiro` | `noShows++`; después, evaluación de reputación. |
+| Edición desde el panel | Cambia `estado` y/o `estadoManual` (§8.5). Si queda `estadoManual = false`, se recalcula. |
+| Cambio de `settings.reputacion` | Recálculo masivo de todos los customers. |
 
-Las reglas que cambian `estado` automáticamente según estos contadores se definen en la Etapa 06.
+#### Reglas de reputación
+
+Cambian `estado` automáticamente según los no-shows **vigentes**, con los umbrales de
+`settings.reputacion` (§3.7).
+
+**Historial del cliente:** sus pedidos (`orders.cliente.telefono`) en `entregado` y en `cancelado`
+con motivo `no_retiro`. Los cancelados por `manual`, `vencido` o `cliente` no cuentan.
+
+**No-shows vigentes:**
+
+1. El historial se ordena del más nuevo al más viejo por `entregadoAt` / `canceladoAt`.
+2. Se recorre contando los `no_retiro` hasta encontrar `entregadosParaLimpiar` entregados seguidos;
+   ahí se corta (lo anterior ya está perdonado). Con `entregadosParaLimpiar = 0` no se corta nunca.
+3. `entregadosSeguidos` = los entregados desde el más nuevo hasta el primer `no_retiro` (todos, si no
+   hay ningún `no_retiro`).
+
+Ejemplo con los defaults, del más nuevo al más viejo: ✅✅❌✅✅✅✅✅❌❌ → 1 vigente (los 5 ✅
+seguidos perdonan los dos ❌ más viejos), 2 seguidos, `requiereTransferencia`.
+
+**Estado:**
+
+- `noShowsBloqueo > 0` y vigentes ≥ `noShowsBloqueo` → `bloqueado`;
+- si no, `noShowsTransferencia > 0` y vigentes ≥ `noShowsTransferencia` → `requiereTransferencia`;
+- si no, `normal`.
+
+Es una función pura de shared: `evaluarReputacion(historial, reglas)` →
+`{ estado, noShowsVigentes, entregadosSeguidos }`. Ordena el historial adentro (no confía en el orden
+que recibe).
+
+**Evaluación de un cliente** (después de `entregados++` / `noShows++`, solo si el update del pedido
+matcheó; al crear un pedido no se evalúa):
+
+- Si el customer no existe, no hace nada (no se crea).
+- Arma el historial desde `orders` (índice `cliente.telefono`, solo los campos necesarios).
+- Escribe `noShowsVigentes` y `entregadosSeguidos` **siempre**, también con `estadoManual = true`.
+- `estado` y `estadoCambiadoAt` se escriben solo si el estado cambia, y con la condición
+  `estadoManual: false` (si el panel lo pasó a manual en el medio, gana el panel).
+- Si falla: el error va al log y la transición responde 200 igual (como la falla del customer en
+  §5.3).
+- Aceptado: dos finalizaciones simultáneas del mismo cliente pueden pisarse; se corrige con el
+  próximo pedido.
+
+**Recálculo masivo** (al cambiar `settings.reputacion` en el `PUT` de §8.4 y con el script
+`reputacion:recalcular`):
+
+- Una sola query sobre `orders` (entregados y cancelados con `no_retiro`, solo teléfono, estado,
+  motivo y fechas), agrupada por teléfono en memoria.
+- Evalúa cada customer y escribe con un `bulkWrite` solo los que cambian: contadores siempre;
+  `estado` (y `estadoCambiadoAt`) solo con `estadoManual: false`.
+- Un customer sin pedidos en el historial queda en 0/0 y, si no es manual, en `normal`.
+- Devuelve cuántos customers cambiaron de `estado` (para el log).
+
+`POST /api/orders` (§5.3 paso 2) usa el `estado` **guardado**: no evalúa en el momento.
 
 ### 3.7 `settings` (documento único)
 
@@ -247,7 +303,10 @@ Existe un solo documento. Se crea por seed.
 | `mensajes.confirmacion` | string | sí | ver abajo | |
 | `mensajes.pedirTransferencia` | string | sí | ver abajo | |
 | `mensajes.recordatorio` | string | sí | ver abajo | |
-| `reputacion` | object | no | a definir | Umbrales de reputación. Se define en la Etapa 06. |
+| `reputacion` | object | sí | ver abajo | Umbrales de las [reglas de reputación](#reglas-de-reputación). |
+| `reputacion.noShowsTransferencia` | number (entero 0–99) | sí | `1` | No-shows vigentes para `requiereTransferencia`. `0` apaga la regla. |
+| `reputacion.noShowsBloqueo` | number (entero 0–99) | sí | `3` | No-shows vigentes para `bloqueado`. `0` apaga la regla. |
+| `reputacion.entregadosParaLimpiar` | number (entero 0–99) | sí | `5` | Entregados seguidos que perdonan los no-shows anteriores. `0` = no se perdonan nunca. |
 | `updatedAt` | Date | sí | auto | |
 
 **Variables de plantilla** (se reemplazan al armar el mensaje):
@@ -277,6 +336,10 @@ Existe un solo documento. Se crea por seed.
 | `mensajes.pedirTransferencia` | `Hola {nombre}! Recibimos tu pedido #{numero} por {total}. Transferí al alias {alias} y mandanos el comprobante por acá antes de las {vence}, si no el pedido se cancela solo.` |
 | `mensajes.confirmacion` | `¡Listo {nombre}! Tu pedido #{numero} está confirmado. Te esperamos a las {hora}. Total: {total}.` |
 | `mensajes.recordatorio` | `Hola {nombre}! Te recordamos que tu pedido #{numero} es para retirar a las {hora}. ¡Te esperamos!` |
+| `reputacion` | `{ noShowsTransferencia: 1, noShowsBloqueo: 3, entregadosParaLimpiar: 5 }` (`REPUTACION_DEFAULT` en shared). |
+
+Si el documento guardado no tiene `reputacion` (creado antes de la Etapa 06), al leerlo la API lo
+completa con `REPUTACION_DEFAULT`. No se migra a mano: queda guardado con el primer `PUT`.
 
 **Índices:** ninguno adicional.
 
@@ -340,11 +403,11 @@ stateDiagram-v2
 |---|---|---|---|---|
 | — | `pendiente` | — | Cliente | Reserva cupo; upsert customer; `expiresAt` si es transferencia. |
 | `pendiente` | `confirmado` | — | Panel | `confirmadoAt = now`; entra en la cola de impresión (`impresoAt = null`). |
-| `confirmado` | `entregado` | — | Panel | `entregadoAt = now`; `customers.entregados++`. |
+| `confirmado` | `entregado` | — | Panel | `entregadoAt = now`; `customers.entregados++`; evaluación de reputación. |
 | `pendiente` | `cancelado` | `vencido` | Job interno | `canceladoAt = now`; libera cupo. Solo pedidos con `expiresAt` vencido. |
 | `pendiente` | `cancelado` | `manual` | Panel | `canceladoAt = now`; libera cupo. |
 | `pendiente` | `cancelado` | `cliente` | Cliente | `canceladoAt = now`; libera cupo. No toca `customers` (no es no-show). Vía `POST /api/orders/:codigo/cancelar`. |
-| `confirmado` | `cancelado` | `no_retiro` | Panel | `canceladoAt = now`; libera cupo; `customers.noShows++`. |
+| `confirmado` | `cancelado` | `no_retiro` | Panel | `canceladoAt = now`; libera cupo; `customers.noShows++`; evaluación de reputación. |
 | `confirmado` | `cancelado` | `manual` | Panel | `canceladoAt = now`; libera cupo. |
 
 - `entregado` y `cancelado` son estados finales.
@@ -557,10 +620,12 @@ mal formado: 404 `ORDER_NOT_FOUND` `No encontramos ese pedido.`. Los mensajes so
   medio (otra request, el job, el cliente): 409 `INVALID_TRANSITION` con el mismo mensaje.
 - Los efectos de §4 corren **solo si el update matcheó** (una sola vez aunque lleguen dos requests):
   - `confirmado` → `confirmadoAt = now`, `impresoAt = null`.
-  - `entregado` → `entregadoAt = now` y `customers.entregados++`.
+  - `entregado` → `entregadoAt = now`, `customers.entregados++` y evaluación de reputación.
   - `cancelado` → `canceladoAt = now`, `motivoCancelacion` y se libera el cupo; si el motivo es
-    `no_retiro`, además `customers.noShows++`.
+    `no_retiro`, además `customers.noShows++` y evaluación de reputación.
 - Si no existe el customer del teléfono, los contadores no se tocan (no se crea).
+- La evaluación de reputación ([§3.6](#reglas-de-reputación)) corre después del contador. Si falla,
+  el error va al log y la transición responde 200 igual.
 
 **Extender** (`PATCH /api/admin/orders/:id/extender`): `El pedido ya no está pendiente.`
 (`INVALID_TRANSITION`) y `El pedido se paga al retirar: no tiene plazo.` (`NOT_EXTENDABLE`).
@@ -687,9 +752,15 @@ correr el seed).
 | `telefonoLocal` | Cumple `TELEFONO_REGEX` (`^549\d{10}$`). |
 | `alias`, `cbu`, `titular`, `mensajes.*` | Strings no vacíos; se guardan con trim. |
 | `pedidosHabilitados` | Boolean. |
-| `reputacion` | Hasta la Etapa 06 se **ignora**: se conserva el valor guardado. |
+| `reputacion` | Obligatorio. Objeto con `noShowsTransferencia`, `noShowsBloqueo` y `entregadosParaLimpiar`, cada uno entero entre 0 y 99 (si falta el objeto o algún campo no cumple: `Los valores de reputación tienen que ser enteros entre 0 y 99.`). Si `noShowsTransferencia > 0` y `noShowsBloqueo > 0`, tiene que ser `noShowsBloqueo > noShowsTransferencia` (si no: `El bloqueo tiene que pedir más no-shows que la transferencia.`). |
 
 Cualquier otro campo del body (`_id`, `updatedAt`, etc.) se ignora.
+
+Si `reputacion` cambió respecto de la guardada (la leída, con el default si faltaba), el `PUT` corre
+el recálculo masivo de §3.6 **antes de responder**. La respuesta no cambia (es el `settings`
+actualizado). Si no cambió, no se recalcula. Si el recálculo falla, el error va al log y el `PUT`
+responde 200 igual (los ajustes ya quedaron guardados); se corrige con el script
+`reputacion:recalcular` o, cliente por cliente, con su próximo pedido.
 
 ### 8.5 Clientes
 
@@ -709,7 +780,15 @@ Cualquier otro campo del body (`_id`, `updatedAt`, etc.) se ignora.
   `estadoManual` no boolean → `` `estadoManual` tiene que ser true o false. ``.
 - `:telefono` inexistente o que no cumple `TELEFONO_REGEX`: 404 `CUSTOMER_NOT_FOUND`
   `No encontramos ese cliente.`.
-- Setea `updatedAt` con la hora de la API. No toca `nombre` ni los contadores.
+- Setea `updatedAt` con la hora de la API. No toca `nombre`, `pedidosTotal`, `entregados` ni
+  `noShows`.
+- Si el resultado deja `estadoManual = false`, la API **recalcula en ese momento** (evaluación de
+  §3.6) y devuelve el estado automático. Si vino `estado` junto con `estadoManual: false`, ese
+  `estado` se ignora.
+- Si queda `estadoManual = true` y vino `estado`, se guarda ese `estado`, como antes.
+- En los dos casos, si `estado` cambió se setea `estadoCambiadoAt = now`.
+- La respuesta (el customer) incluye `noShowsVigentes`, `entregadosSeguidos` y `estadoCambiadoAt`
+  (ISO o `null`), igual que el `GET`.
 
 ---
 
@@ -798,7 +877,7 @@ Los `code` viven en `@blackstation/shared` como array `as const` (`ERROR_CODES`)
 
 | Tema | Estado |
 |---|---|
-| Reglas de reputación | **Etapa 06.** Cómo `pedidosTotal`, `entregados` y `noShows` cambian `customers.estado`, y la forma de `settings.reputacion`. |
+| Reglas de reputación | ✅ Resuelto (Etapa 06): [Reglas de reputación](#reglas-de-reputación) en §3.6 y `settings.reputacion` en §3.7. |
 | Valores por defecto de `settings` | Definidos como **provisorios** en §3.7. Confirmar horarios reales, datos de transferencia y teléfono del local con la clienta antes de producción. |
 | Asignación de `numero` | ✅ Resuelto (Etapa 05a): contador atómico por jornada en [`counters`](#39-counters). |
 | Última franja de la jornada | Asumido: la franja `cierra` no se ofrece (se generan mientras `hora < cierra`). Confirmar con el local. |

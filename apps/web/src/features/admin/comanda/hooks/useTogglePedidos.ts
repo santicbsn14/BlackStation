@@ -23,7 +23,7 @@ export function useTogglePedidos() {
         titular: settings.titular,
         telefonoLocal: settings.telefonoLocal,
         mensajes: settings.mensajes,
-        ...(settings.reputacion ? { reputacion: settings.reputacion } : {}),
+        reputacion: settings.reputacion,
       };
       return updateSettings(request);
     },

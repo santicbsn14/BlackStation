@@ -13,7 +13,7 @@
 | 04 | Panel: login, comanda, catálogo, franjas, clientes y ajustes (+ services/mocks admin) | ✅ Cerrada — Demo 2 aprobada por la clienta con el ajuste de 04e |
 | 05 | API (`apps/api`): Express por capas, MongoDB, auth y job de vencimiento | ✅ Cerrada (en producción) — deploy siguiendo [DEPLOY.md](DEPLOY.md) |
 | 07 | Print server (`apps/print-server`): ESC/POS + PM2 | En curso — probado en la compu de Santiago; falta la instalación en el local |
-| 06 | Reglas de reputación de clientes | Pendiente (después de 07) |
+| 06 | Reglas de reputación de clientes | En curso — 06a cerrada; falta 06b (panel y mocks) |
 | 08 | Pulido y salida a producción (marca definitiva, settings reales) | Pendiente (después de 06) |
 
 Orden de lo que falta: **07 → 06 → 08**.
@@ -40,6 +40,54 @@ Orden de lo que falta: **07 → 06 → 08**.
 En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
+
+### 2026-11-29 — Etapa 06a: reputación (contrato, shared y API)
+- `MODELO_DATOS.md`: §3.6 (campos `noShowsVigentes`, `entregadosSeguidos` y `estadoCambiadoAt`;
+  sección nueva **Reglas de reputación** con historial, no-shows vigentes, estado, evaluación de un
+  cliente y recálculo masivo), §3.7 (`reputacion` obligatorio con sus tres umbrales y
+  `REPUTACION_DEFAULT`; un documento viejo se lee con el default), §4 y §8.1 (evaluación después de
+  entregar y de `no_retiro`), §8.4 (validación de `reputacion` y recálculo si cambió), §8.5 (apagar el
+  modo manual recalcula; `estadoCambiadoAt`) y §11 (✅ Resuelto).
+- `packages/shared`: `Reputacion` (obligatorio en `Settings`), campos nuevos en `Customer`,
+  `REPUTACION_DEFAULT` y `REPUTACION_MAX` en `constants.ts`, y `utils/reputacion.ts` con
+  `evaluarReputacion` (+ tests).
+- `apps/api`:
+  - models de `Customer` y `Settings` (subschema `reputacion`);
+  - mappers con defaults para documentos de antes de la 06;
+  - validación del `PUT /settings`;
+  - en `services/customers`: `evaluarCustomer`, `recalcularReputaciones` y `updateCustomer` (recalcula
+    si queda `estadoManual = false`);
+  - en `services/orders`: evaluación después de `sumarAlCustomer`, con `console.error` si falla;
+  - en `services/settings`: recálculo masivo si `reputacion` cambió;
+  - seed con `reputacion`;
+  - script `reputacion:recalcular` / `reputacion:recalcular:prod` (`src/scripts`, entrada nueva en
+    tsup).
+- `DEPLOY.md` §5.4 (activación) y `CLAUDE.md` (comando nuevo, carpeta `scripts/`).
+- Tests: shared 91 y api 405, incluidos `reputacion.test.ts` (transiciones, `PATCH`, recálculo
+  masivo y el script en un proceso aparte contra mongodb-memory-server) y los casos nuevos de
+  `settings.test.ts`. typecheck, lint, test, `build` y `build:api` pasan.
+- **Pendiente:** el script de activación (DEPLOY.md §5.4) se corre en producción **recién después del
+  deploy de la 06b**, no con esta parte sola.
+
+**Desvíos y decisiones a revisar**
+- **Si el recálculo masivo del `PUT /settings` falla**, va al log y el `PUT` responde 200 (los ajustes
+  ya quedaron guardados). El brief no lo decía. Así quedó en §8.4. Un 500 haría reintentar, y el
+  reintento ya no recalcularía porque `reputacion` no cambió. Se arregla con el script.
+- "`reputacion` cambió" se compara contra la guardada leída con el default. Un documento viejo sin
+  `reputacion` que recibe un `PUT` con los defaults la guarda pero **no** recalcula.
+- La evaluación de un cliente lee `settings` en cada transición final (una query más). Si falta el
+  documento `settings`, la evaluación falla, va al log y la transición responde 200.
+- `services/customers` y `services/settings` se importan entre sí (`findSettings` ↔
+  `recalcularReputaciones`). Solo se usan dentro de funciones, así que el ciclo no molesta en ESM ni
+  en el bundle.
+- Los contadores se escriben solo si cambian (y `updatedAt` con ellos). Un customer de antes de la 06
+  sin los campos los recibe en la primera evaluación o en el recálculo.
+- **Front (mínimo para compilar, sin UI nueva):** `ajustes.ts` y `useTogglePedidos.ts` mandan siempre
+  `reputacion`. En los mocks, `updateSettings` devuelve `reputacion` tal cual, `upsertCustomer` crea
+  el customer con los campos nuevos en 0/`null` y `mocks/data/settings.json` suma `reputacion`. Los
+  fixtures de customers y el `VERSION` del store quedan para la 06b.
+- Los tests de `customers.test.ts` que pedían que `estadoManual: false` conservara el `estado` se
+  cambiaron a la regla nueva (recalcula). Esa suite ahora corre el seed para tener `settings`.
 
 ### 2026-11-28 — Etapa 07: prueba completa en la compu de Santiago
 - Instalado desde el zip según el [README del print server](../apps/print-server/README.md), con

@@ -688,7 +688,7 @@ function validarSettings(request: UpdateSettingsRequest): Omit<Settings, '_id' |
       pedirTransferencia: texto(mensajes.pedirTransferencia, 'el mensaje de transferencia'),
       recordatorio: texto(mensajes.recordatorio, 'el mensaje de recordatorio'),
     },
-    ...(request.reputacion ? { reputacion: request.reputacion } : {}),
+    reputacion: request.reputacion,
   };
 }
 

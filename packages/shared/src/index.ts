@@ -7,5 +7,6 @@ export * from './utils/foto';
 export * from './utils/jornada';
 export * from './utils/pedido';
 export * from './utils/precio';
+export * from './utils/reputacion';
 export * from './utils/telefono';
 export * from './utils/ticket';

@@ -1,4 +1,10 @@
-import type { Horario, PublicSettings, Settings } from '@blackstation/shared';
+import {
+  REPUTACION_DEFAULT,
+  type Horario,
+  type PublicSettings,
+  type Reputacion,
+  type Settings,
+} from '@blackstation/shared';
 import type { Types } from 'mongoose';
 import type { SettingsDoc } from '../models';
 
@@ -7,6 +13,16 @@ export type SettingsLean = SettingsDoc & { _id: Types.ObjectId; updatedAt: Date 
 
 const toHorarios = (doc: SettingsLean): Horario[] =>
   doc.horarios.map(({ dia, activo, abre, cierra }) => ({ dia, activo, abre, cierra }));
+
+/** §3.7: un documento de antes de la Etapa 06 no tiene `reputacion` y se lee con el default. */
+export function toReputacion(doc: Pick<SettingsLean, 'reputacion'>): Reputacion {
+  const r = doc.reputacion ?? REPUTACION_DEFAULT;
+  return {
+    noShowsTransferencia: r.noShowsTransferencia,
+    noShowsBloqueo: r.noShowsBloqueo,
+    entregadosParaLimpiar: r.entregadosParaLimpiar,
+  };
+}
 
 export function toSettings(doc: SettingsLean): Settings {
   return {
@@ -26,7 +42,7 @@ export function toSettings(doc: SettingsLean): Settings {
       pedirTransferencia: doc.mensajes.pedirTransferencia,
       recordatorio: doc.mensajes.recordatorio,
     },
-    ...(doc.reputacion ? { reputacion: doc.reputacion } : {}),
+    reputacion: toReputacion(doc),
     updatedAt: doc.updatedAt.toISOString(),
   };
 }

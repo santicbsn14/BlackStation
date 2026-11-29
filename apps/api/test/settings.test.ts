@@ -1,11 +1,15 @@
-import type { Settings, UpdateSettingsRequest } from '@blackstation/shared';
+import {
+  REPUTACION_DEFAULT,
+  type Settings,
+  type UpdateSettingsRequest,
+} from '@blackstation/shared';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { getEnv } from '../src/config/env';
 import { setClock } from '../src/lib/clock';
-import { PickupSlotModel, SettingsModel } from '../src/models';
+import { CustomerModel, PickupSlotModel, SettingsModel } from '../src/models';
 import { runSeed } from '../src/seed/runSeed';
 import { clearDb, useTestDb } from './db';
 
@@ -37,13 +41,12 @@ const put = (body: unknown) =>
     .set('Authorization', auth)
     .send(body as object);
 
-/** Body válido a partir de lo guardado (sin `_id`, `updatedAt` ni `reputacion`). */
+/** Body válido a partir de lo guardado (sin `_id` ni `updatedAt`). */
 async function bodyValido(): Promise<UpdateSettingsRequest> {
   const { body } = await getAdmin();
-  const { _id, updatedAt, reputacion, ...resto } = body as Settings;
+  const { _id, updatedAt, ...resto } = body as Settings;
   void _id;
   void updatedAt;
-  void reputacion;
   return resto;
 }
 
@@ -80,7 +83,15 @@ describe('GET /api/admin/settings', () => {
       intervaloMin: 15,
       cupoMaxDefault: 6,
       mensajes: { confirmacion: expect.any(String) },
+      reputacion: REPUTACION_DEFAULT,
     });
+  });
+
+  it('documento viejo sin reputacion → devuelve el default', async () => {
+    await SettingsModel.collection.updateOne({}, { $unset: { reputacion: '' } });
+    const res = await getAdmin();
+    expect(res.status).toBe(200);
+    expect(res.body.reputacion).toEqual(REPUTACION_DEFAULT);
   });
 });
 
@@ -123,11 +134,62 @@ describe('PUT /api/admin/settings', () => {
     expect((await PickupSlotModel.findOne().lean())?.cupoMax).toBe(6);
   });
 
-  it('reputacion en el body no pisa la guardada', async () => {
-    await SettingsModel.updateOne({}, { $set: { reputacion: { umbral: 3 } } });
-    const res = await put({ ...(await bodyValido()), reputacion: { umbral: 99 } });
+  it('reputacion se guarda (0 apaga la regla, sin pedir orden)', async () => {
+    const reputacion = { noShowsTransferencia: 2, noShowsBloqueo: 0, entregadosParaLimpiar: 0 };
+    const res = await put({ ...(await bodyValido()), reputacion });
     expect(res.status).toBe(200);
-    expect(res.body.reputacion).toEqual({ umbral: 3 });
+    expect(res.body.reputacion).toEqual(reputacion);
+    expect((await getAdmin()).body.reputacion).toEqual(reputacion);
+  });
+
+  describe('recálculo de reputación', () => {
+    const TELEFONO = '5493364000001';
+
+    /** Customer no manual sin historial: cualquier recálculo lo deja en `normal`. */
+    async function bloqueadoSinHistorial() {
+      await CustomerModel.create({
+        telefono: TELEFONO,
+        nombre: 'Ana',
+        nombreBusqueda: 'ana',
+        estado: 'bloqueado',
+      });
+      return async () => (await CustomerModel.findOne({ telefono: TELEFONO }).lean())?.estado;
+    }
+
+    it('cambiar reputacion recalcula antes de responder', async () => {
+      const estado = await bloqueadoSinHistorial();
+      const body = await bodyValido();
+      const res = await put({ ...body, reputacion: { ...body.reputacion, noShowsBloqueo: 4 } });
+      expect(res.status).toBe(200);
+      expect(await estado()).toBe('normal');
+    });
+
+    it('no cambiarla no recalcula', async () => {
+      const estado = await bloqueadoSinHistorial();
+      const res = await put({ ...(await bodyValido()), intervaloMin: 20 });
+      expect(res.status).toBe(200);
+      expect(await estado()).toBe('bloqueado');
+    });
+
+    it('documento viejo sin reputacion + PUT con el default → la guarda y no recalcula', async () => {
+      await SettingsModel.collection.updateOne({}, { $unset: { reputacion: '' } });
+      const estado = await bloqueadoSinHistorial();
+      const res = await put({ ...(await bodyValido()), reputacion: REPUTACION_DEFAULT });
+      expect(res.status).toBe(200);
+      expect(await estado()).toBe('bloqueado');
+      expect((await SettingsModel.findOne().lean())?.reputacion).toEqual(REPUTACION_DEFAULT);
+    });
+
+    it('si el recálculo falla → 200 con los ajustes guardados y el error al log', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(CustomerModel, 'bulkWrite').mockRejectedValueOnce(new Error('falla forzada'));
+      await bloqueadoSinHistorial();
+      const body = await bodyValido();
+      const res = await put({ ...body, reputacion: { ...body.reputacion, noShowsBloqueo: 4 } });
+      expect(res.status).toBe(200);
+      expect(res.body.reputacion.noShowsBloqueo).toBe(4);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('reputación'), expect.any(Error));
+    });
   });
 
   type Mutacion = (body: UpdateSettingsRequest) => unknown;
@@ -193,6 +255,34 @@ describe('PUT /api/admin/settings', () => {
       '`pedidosHabilitados` tiene que ser true o false.',
     ],
     ['sin body', () => undefined, 'Faltan los ajustes.'],
+    ...(
+      [
+        ['sin reputacion', undefined],
+        ['reputacion no objeto', 3],
+        ['reputacion sin un campo', { noShowsTransferencia: 1, noShowsBloqueo: 3 }],
+        ['umbral negativo', { ...REPUTACION_DEFAULT, noShowsTransferencia: -1 }],
+        ['umbral 100', { ...REPUTACION_DEFAULT, noShowsBloqueo: 100 }],
+        ['umbral decimal', { ...REPUTACION_DEFAULT, entregadosParaLimpiar: 2.5 }],
+        ['umbral string', { ...REPUTACION_DEFAULT, noShowsBloqueo: '3' }],
+      ] as const
+    ).map(([caso, reputacion]): [string, Mutacion, string] => [
+      caso,
+      (b) => ({ ...b, reputacion }),
+      'Los valores de reputación tienen que ser enteros entre 0 y 99.',
+    ]),
+    [
+      'bloqueo = transferencia',
+      (b) => ({ ...b, reputacion: { ...REPUTACION_DEFAULT, noShowsBloqueo: 1 } }),
+      'El bloqueo tiene que pedir más no-shows que la transferencia.',
+    ],
+    [
+      'bloqueo < transferencia',
+      (b) => ({
+        ...b,
+        reputacion: { ...REPUTACION_DEFAULT, noShowsTransferencia: 4, noShowsBloqueo: 2 },
+      }),
+      'El bloqueo tiene que pedir más no-shows que la transferencia.',
+    ],
   ])('%s → 400 VALIDATION_ERROR', async (_caso, mutar, message) => {
     const res = await put(mutar(await bodyValido()));
     expect(res.status).toBe(400);

@@ -159,7 +159,7 @@ export function validar(
         pedirTransferencia: form.mensajes.pedirTransferencia.trim(),
         recordatorio: form.mensajes.recordatorio.trim(),
       },
-      ...(form.reputacion ? { reputacion: form.reputacion } : {}),
+      reputacion: form.reputacion,
     },
   };
 }

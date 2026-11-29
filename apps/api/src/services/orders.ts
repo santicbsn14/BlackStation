@@ -28,7 +28,7 @@ import {
   type UpdateOrderEstadoInput,
 } from '../validators/orders';
 import { nextNumero } from './counters';
-import { sumarAlCustomer } from './customers';
+import { evaluarCustomer, sumarAlCustomer } from './customers';
 import { jornadaActual } from './jornada';
 import { findSettings } from './settings';
 import { cumpleAnticipacion, liberarCupo, reservarCupo } from './slots';
@@ -390,9 +390,21 @@ async function buscarOrder(id: string): Promise<OrderLean> {
 }
 
 /**
+ * Reputación (§3.6) después de finalizar un pedido. Si falla, al log: la transición ya se aplicó y
+ * responde 200 igual (como la falla del customer en §5.3). Se corrige con el próximo pedido.
+ */
+async function evaluarSinCortar(telefono: string): Promise<void> {
+  try {
+    await evaluarCustomer(telefono);
+  } catch (err) {
+    console.error('No se pudo evaluar la reputación del cliente:', err);
+  }
+}
+
+/**
  * `PATCH /api/admin/orders/:id/estado` (§4). Se aplica con condición sobre el estado leído y los
- * efectos (cupo, contadores del customer) corren solo si el update matcheó: dos requests a la vez
- * no los duplican.
+ * efectos (cupo, contadores del customer, reputación) corren solo si el update matcheó: dos
+ * requests a la vez no los duplican.
  */
 export async function updateOrderEstado(id: string, input: UpdateOrderEstadoInput): Promise<Order> {
   await vencerPendientes();
@@ -416,12 +428,15 @@ export async function updateOrderEstado(id: string, input: UpdateOrderEstadoInpu
   ).lean<OrderLean>();
   if (!order) throw new AppError('INVALID_TRANSITION', CAMBIO_ESTADO);
 
+  const telefono = order.cliente.telefono;
   if (estado === 'entregado') {
-    await sumarAlCustomer(order.cliente.telefono, 'entregados');
+    await sumarAlCustomer(telefono, 'entregados');
+    await evaluarSinCortar(telefono);
   } else if (estado === 'cancelado') {
     await liberarCupo(order.slotId);
     if (motivoCancelacion === 'no_retiro') {
-      await sumarAlCustomer(order.cliente.telefono, 'noShows');
+      await sumarAlCustomer(telefono, 'noShows');
+      await evaluarSinCortar(telefono);
     }
   }
   return toAdminOrder(order);

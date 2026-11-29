@@ -5,6 +5,7 @@ import { createApp } from '../src/app';
 import { setClock } from '../src/lib/clock';
 import { normalizarBusqueda } from '../src/lib/texto';
 import { CustomerModel } from '../src/models';
+import { runSeed } from '../src/seed/runSeed';
 import { clearDb, useTestDb } from './db';
 import { ABIERTO, MIN, authAdmin, fijarReloj } from './pedidos';
 
@@ -15,6 +16,11 @@ const app = createApp();
 beforeEach(async () => {
   fijarReloj(ABIERTO);
   await clearDb();
+  // `settings` con `reputacion`: apagar el modo manual recalcula con esas reglas (§8.5).
+  await runSeed({
+    demo: false,
+    admin: { usuario: 'admin', password: 'clave-de-prueba', nombre: 'Black Station' },
+  });
 });
 
 afterEach(() => {
@@ -130,6 +136,9 @@ describe('GET /api/admin/customers', () => {
       noShows: 0,
       estado: 'normal',
       estadoManual: false,
+      noShowsVigentes: 0,
+      entregadosSeguidos: 0,
+      estadoCambiadoAt: null,
       ultimoPedidoAt: expect.any(String),
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
@@ -161,16 +170,28 @@ describe('PATCH /api/admin/customers/:telefono', () => {
     expect(res.body).not.toHaveProperty('nombreBusqueda');
   });
 
-  it('cambiar estado con estadoManual: false → queda en false', async () => {
+  it('cambiar estado con estadoManual: false → queda en false y el estado es el recalculado', async () => {
     const telefono = await cliente('Ana', { estadoManual: true });
     const res = await editar(telefono, { estado: 'requiereTransferencia', estadoManual: false });
-    expect(res.body).toMatchObject({ estado: 'requiereTransferencia', estadoManual: false });
+    // Sin historial: el automático es `normal` (el `estado` del body se ignora).
+    expect(res.body).toMatchObject({ estado: 'normal', estadoManual: false });
   });
 
-  it('solo estadoManual → cambia solo eso', async () => {
+  it('solo estadoManual: false → recalcula', async () => {
     const telefono = await cliente('Ana', { estado: 'bloqueado', estadoManual: true });
     const res = await editar(telefono, { estadoManual: false });
-    expect(res.body).toMatchObject({ estado: 'bloqueado', estadoManual: false });
+    expect(res.body).toMatchObject({ estado: 'normal', estadoManual: false });
+    expect(res.body.estadoCambiadoAt).toBe(res.body.updatedAt);
+  });
+
+  it('solo estadoManual: true → cambia solo eso', async () => {
+    const telefono = await cliente('Ana', { estado: 'bloqueado' });
+    const res = await editar(telefono, { estadoManual: true });
+    expect(res.body).toMatchObject({
+      estado: 'bloqueado',
+      estadoManual: true,
+      estadoCambiadoAt: null,
+    });
   });
 
   it.each([

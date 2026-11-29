@@ -234,6 +234,34 @@ necesita que el build esté hecho: en el Shell del servicio ya pasó; en una com
 
 Para cambiar la contraseña del admin más adelante: el mismo comando con la nueva contraseña.
 
+### 5.4 Activar la reputación (Etapa 06, una sola vez)
+
+Las reglas de reputación (`MODELO_DATOS.md` §3.6) se aplican solas a cada cliente cuando se entrega
+o se cancela por `no_retiro` un pedido suyo. Los clientes que ya existían quedan como estaban hasta
+ese momento. Este script los recalcula a todos de una vez con los umbrales guardados (o con los
+defaults, si `settings` todavía no tiene `reputacion`).
+
+Se corre **una vez, después del deploy de la Etapa 06 completa (06a y 06b)**, desde una compu local
+contra Atlas de producción, igual que el seed en 5.1. Solo necesita `MONGODB_URI`.
+
+En PowerShell, desde la raíz del repo, con el código ya actualizado:
+
+```powershell
+npm ci
+npm run build:api
+$env:MONGODB_URI = 'URI-DE-PRODUCCION'
+npm run reputacion:recalcular:prod -w @blackstation/api
+```
+
+Tiene que imprimir `Reputación recalculada: N clientes cambiaron de estado.` Al terminar, **cerrar
+esa terminal**.
+
+- Los clientes con `estadoManual = true` no cambian de `estado`. Solo se les actualizan los contadores.
+- Se puede correr de nuevo sin problema: si no hay nada que cambiar, imprime `0`.
+- En Starter, desde el Shell de Render: `npm run reputacion:recalcular:prod -w @blackstation/api`.
+- En desarrollo (contra `blackstation-dev`, con `apps/api/.env`):
+  `npm run reputacion:recalcular -w @blackstation/api`.
+
 ---
 
 ## 6. Render — Web (Static Site)
