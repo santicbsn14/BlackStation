@@ -1,4 +1,13 @@
-import type { FranjaPosible, Order, PickupSlot } from '@blackstation/shared';
+import {
+  evaluarReputacion,
+  type Customer,
+  type EventoReputacion,
+  type FranjaPosible,
+  type Order,
+  type PickupSlot,
+  type Reputacion,
+  type ResultadoReputacion,
+} from '@blackstation/shared';
 import { getSession } from '../../lib/session';
 import { notifyUnauthorized } from '../http';
 import { mockError, newObjectId } from './mockUtils';
@@ -116,4 +125,71 @@ export function sumarAlCustomer(
   if (!customer) return;
   customer[contador] += 1;
   customer.updatedAt = ahoraIso;
+}
+
+// Reglas de reputación (§3.6), igual que `services/customers` de la API.
+
+/** Un pedido del historial de reputación: entregado, o cancelado con `no_retiro`. */
+function eventoDe(order: Order): EventoReputacion | null {
+  if (order.estado === 'entregado') {
+    return { tipo: 'entregado', fecha: order.entregadoAt ?? new Date(0) };
+  }
+  if (order.estado === 'cancelado' && order.motivoCancelacion === 'no_retiro') {
+    return { tipo: 'no_retiro', fecha: order.canceladoAt ?? new Date(0) };
+  }
+  return null;
+}
+
+/** Historial de reputación de un teléfono, desde los pedidos del store. */
+export function historialDe(db: MockDb, telefono: string): EventoReputacion[] {
+  return db.orders.flatMap((o) => {
+    const evento = o.cliente.telefono === telefono ? eventoDe(o) : null;
+    return evento ? [evento] : [];
+  });
+}
+
+/**
+ * Escrituras de una evaluación: los contadores siempre (también con `estadoManual`); `estado` y
+ * `estadoCambiadoAt` solo si no es manual y el estado cambia. Devuelve si cambió el `estado`.
+ */
+function aplicarReputacion(customer: Customer, r: ResultadoReputacion, ahoraIso: string): boolean {
+  if (
+    customer.noShowsVigentes !== r.noShowsVigentes ||
+    customer.entregadosSeguidos !== r.entregadosSeguidos
+  ) {
+    customer.noShowsVigentes = r.noShowsVigentes;
+    customer.entregadosSeguidos = r.entregadosSeguidos;
+    customer.updatedAt = ahoraIso;
+  }
+  if (customer.estadoManual || customer.estado === r.estado) return false;
+  customer.estado = r.estado;
+  customer.estadoCambiadoAt = ahoraIso;
+  customer.updatedAt = ahoraIso;
+  return true;
+}
+
+/** Evaluación de un cliente (§3.6), después de `sumarAlCustomer`. Sin customer, no hace nada. */
+export function evaluarCustomer(db: MockDb, telefono: string, ahoraIso: string): void {
+  const customer = db.customers.find((c) => c.telefono === telefono);
+  if (!customer) return;
+  const r = evaluarReputacion(historialDe(db, telefono), db.settings.reputacion);
+  aplicarReputacion(customer, r, ahoraIso);
+}
+
+/** Recálculo masivo (§3.6) con `reglas`. Devuelve cuántos customers cambiaron de `estado`. */
+export function recalcularReputaciones(db: MockDb, reglas: Reputacion, ahoraIso: string): number {
+  const porTelefono = new Map<string, EventoReputacion[]>();
+  for (const order of db.orders) {
+    const evento = eventoDe(order);
+    if (!evento) continue;
+    const lista = porTelefono.get(order.cliente.telefono) ?? [];
+    lista.push(evento);
+    porTelefono.set(order.cliente.telefono, lista);
+  }
+  let cambiaron = 0;
+  for (const customer of db.customers) {
+    const r = evaluarReputacion(porTelefono.get(customer.telefono) ?? [], reglas);
+    if (aplicarReputacion(customer, r, ahoraIso)) cambiaron++;
+  }
+  return cambiaron;
 }

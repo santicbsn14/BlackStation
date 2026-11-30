@@ -1,7 +1,9 @@
 import {
+  REPUTACION_MAX,
   formatearPrecio,
   type Horario,
   type MensajesSettings,
+  type Reputacion,
   type Settings,
   type UpdateSettingsRequest,
 } from '@blackstation/shared';
@@ -11,6 +13,7 @@ import { Button } from '../../../../components/Button';
 import { Field, Input, fieldAria } from '../../../../components/Field';
 import { Modal } from '../../../../components/Modal';
 import { Select } from '../../../../components/Select';
+import { Stepper } from '../../../../components/Stepper';
 import { Switch } from '../../../../components/Switch';
 import { getSession } from '../../../../lib/session';
 import { ApiError } from '../../../../services';
@@ -18,9 +21,11 @@ import {
   DIAS_SEMANA,
   INTERVALOS,
   PLANTILLAS,
+  UMBRALES_REPUTACION,
   aFormulario,
   cambiaFranjas,
   cruzaMedianoche,
+  errorReputacion,
   validar,
   type AjustesForm,
   type CampoError,
@@ -75,6 +80,10 @@ export function AjustesFormulario({ settings }: { settings: Settings }) {
     }));
   }
 
+  function cambiarReputacion(clave: keyof Reputacion, valor: number) {
+    setForm((f) => ({ ...f, reputacion: { ...f.reputacion, [clave]: valor } }));
+  }
+
   function cambiarMensaje(clave: keyof MensajesSettings, valor: string) {
     setForm((f) => ({ ...f, mensajes: { ...f.mensajes, [clave]: valor } }));
   }
@@ -122,6 +131,8 @@ export function AjustesFormulario({ settings }: { settings: Settings }) {
 
   const campo = (nombre: CampoError) => `${id}-${nombre}`;
   const error = (nombre: CampoError) => errores[nombre];
+  // El orden de los umbrales se avisa en vivo, antes de guardar.
+  const errorOrden = errorReputacion(form.reputacion);
   const ejemplo = { ...EJEMPLO, alias: form.alias, minutos: form.minutosTransferencia };
 
   return (
@@ -306,6 +317,35 @@ export function AjustesFormulario({ settings }: { settings: Settings }) {
             ejemplo={ejemplo}
           />
         ))}
+      </section>
+
+      <section className="adm-ajustes__seccion" aria-labelledby={`${id}-reputacion`}>
+        <h2 id={`${id}-reputacion`} className="adm-ajustes__titulo">
+          Reputación
+        </h2>
+        <div className="adm-ajustes__grilla">
+          {UMBRALES_REPUTACION.map(({ clave, label, hint }) => (
+            <div key={clave} className="adm-ajustes__umbral">
+              <span className="adm-ajustes__umbral-label">{label}</span>
+              <Stepper
+                label={label}
+                value={form.reputacion[clave]}
+                min={0}
+                max={REPUTACION_MAX}
+                onChange={(v) => cambiarReputacion(clave, v)}
+              />
+              <span className="adm-ajustes__nota">{hint}</span>
+            </div>
+          ))}
+        </div>
+        {errorOrden && (
+          <p id={campo('reputacion')} className="adm-ajustes__error" role="alert" tabIndex={-1}>
+            {errorOrden}
+          </p>
+        )}
+        <p className="adm-ajustes__nota">
+          Al guardar, se recalcula el estado de los clientes que no están en manual.
+        </p>
       </section>
 
       <div className="adm-ajustes__barra">

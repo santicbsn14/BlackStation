@@ -56,6 +56,18 @@
     font-size: var(--fs-xs);
   }
 
+  .adm-clientes__reputacion {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .adm-clientes__vigentes {
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+  }
+
   .adm-clientes__estado {
     display: inline-flex;
     align-items: center;

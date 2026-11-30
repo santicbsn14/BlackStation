@@ -13,7 +13,7 @@
 | 04 | Panel: login, comanda, catálogo, franjas, clientes y ajustes (+ services/mocks admin) | ✅ Cerrada — Demo 2 aprobada por la clienta con el ajuste de 04e |
 | 05 | API (`apps/api`): Express por capas, MongoDB, auth y job de vencimiento | ✅ Cerrada (en producción) — deploy siguiendo [DEPLOY.md](DEPLOY.md) |
 | 07 | Print server (`apps/print-server`): ESC/POS + PM2 | En curso — probado en la compu de Santiago; falta la instalación en el local |
-| 06 | Reglas de reputación de clientes | En curso — 06a cerrada; falta 06b (panel y mocks) |
+| 06 | Reglas de reputación de clientes | Cerrada en código — falta correr `reputacion:recalcular` en producción (DEPLOY.md §5.4) |
 | 08 | Pulido y salida a producción (marca definitiva, settings reales) | Pendiente (después de 06) |
 
 Orden de lo que falta: **07 → 06 → 08**.
@@ -40,6 +40,40 @@ Orden de lo que falta: **07 → 06 → 08**.
 En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
+
+### 2026-11-30 — Etapa 06b: reputación (panel y mocks)
+- **Mocks** (`services/mocks`): `common.ts` suma `historialDe`, `evaluarCustomer` y
+  `recalcularReputaciones` con `evaluarReputacion` de shared (historial desde los pedidos del store,
+  mismas escrituras que la API). Se evalúa después de entregar y de `no_retiro`, en `updateCustomer`
+  cuando queda `estadoManual = false` (el `estado` que vino se ignora) y en `updateSettings` si
+  `reputacion` cambió. `estadoCambiadoAt` también al cambiar a mano. `validarSettings` valida
+  `reputacion` con los mensajes de §8.4. `customers.json` con los campos nuevos (los dos fixtures
+  manuales) y `VERSION` 3.
+- **Ajustes**: sección "Reputación" al final con tres `Stepper` (0–99), ayuda por regla, la línea
+  del recálculo y el error de orden inline en vivo (mismo texto que la API; bloquea el guardado).
+  Entra en Guardar/Descartar y en el aviso al salir. Guardar ahora también invalida los clientes.
+- **Por qué**: `features/admin/components/reputacionTexto.ts` (`porQueReputacion`,
+  `porQueReputacionCorto`, plurales). Ficha de cliente con el bloque "Por qué" arriba del estado;
+  tabla con "N no-shows vigentes" debajo del badge; detalle de la comanda con
+  "· 1 no-show (automático)" junto al badge si el cliente no está en normal.
+- Probado con mocks en Chrome headless a 1280 y 768 px (22 chequeos por ancho, sin errores de
+  consola): `no_retiro` desde el detalle → requiere transferencia con su texto; tres → bloqueado y
+  `CUSTOMER_BLOCKED` en la pestaña pública; cinco entregados → normal; cliente manual (suma el
+  contador, no cambia el estado, "Puesto a mano el 10/09…"); apagar el manual recalcula al
+  instante; Ajustes con error inline, transferencia en 2 → normal y de vuelta en 1 → requiere
+  transferencia; los fixtures manuales no cambian. typecheck, lint, test (api 405, print 50,
+  shared 91) y `build` pasan.
+
+**Desvíos y decisiones a revisar**
+- El store de mocks no tiene pedidos de los fixtures: con el primer recálculo, `…1111111` y
+  `…2222222` quedan con los contadores en 0 (su estado no cambia por ser manuales). Es lo mismo
+  que haría la API sin historial.
+- La tabla muestra "N no-shows vigentes" (punto 4 del brief); la versión corta
+  "(automático)/(a mano)" se usa solo en la comanda (la tabla ya tiene el candado).
+- Sin las reglas cargadas todavía (`useAdminSettings`), el texto largo omite los umbrales.
+- La fecha `DD/MM` se arma con `formatToParts`: `Intl` es-AR devuelve "10/9" aunque se pida
+  `2-digit`.
+- La versión corta en manual con 0 vigentes dice "0 no-shows (a mano)".
 
 ### 2026-11-29 — Etapa 06a: reputación (contrato, shared y API)
 - `MODELO_DATOS.md`: §3.6 (campos `noShowsVigentes`, `entregadosSeguidos` y `estadoCambiadoAt`;

@@ -10,6 +10,7 @@ import { Ticket } from '../../../../components/Ticket';
 import { horaLocal } from '../../../../lib/hora';
 import { formatearTelefono } from '../../../../lib/telefono';
 import { ReputacionBadge } from '../../components/ReputacionBadge';
+import { porQueReputacionCorto } from '../../components/reputacionTexto';
 import { ETIQUETA_METODO, esTransferenciaPendiente } from '../comanda';
 import { useAccionEnCurso } from '../hooks/useAccionPedido';
 import { useCustomer } from '../hooks/useCustomer';
@@ -186,6 +187,9 @@ function ClienteSeccion({ order }: { order: Order }) {
       <div className="adm-detalle__fila">
         <strong>{nombre}</strong>
         {customer && <ReputacionBadge estado={customer.estado} />}
+        {customer && customer.estado !== 'normal' && (
+          <span className="adm-detalle__reputacion">· {porQueReputacionCorto(customer)}</span>
+        )}
       </div>
       <p className="u-tabular">{formatearTelefono(telefono)}</p>
       {isPending ? (

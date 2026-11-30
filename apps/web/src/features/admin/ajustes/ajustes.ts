@@ -2,6 +2,7 @@ import {
   normalizarTelefono,
   type Horario,
   type MensajesSettings,
+  type Reputacion,
   type Settings,
   type UpdateSettingsRequest,
 } from '@blackstation/shared';
@@ -50,7 +51,7 @@ export type AjustesForm = {
   caracteristica: string;
   numero: string;
   mensajes: MensajesSettings;
-  reputacion: Settings['reputacion'];
+  reputacion: Reputacion;
 };
 
 export type CampoError =
@@ -62,9 +63,34 @@ export type CampoError =
   | 'titular'
   | 'telefono'
   | `horario-${number}`
-  | `mensaje-${keyof MensajesSettings}`;
+  | `mensaje-${keyof MensajesSettings}`
+  | 'reputacion';
 
 export type Errores = Partial<Record<CampoError, string>>;
+
+/** Umbrales de reputación (§3.7) que edita la sección "Reputación", con su ayuda. */
+export const UMBRALES_REPUTACION = [
+  {
+    clave: 'noShowsTransferencia',
+    label: 'No-shows para pedir transferencia',
+    hint: '0 = nunca la exige',
+  },
+  { clave: 'noShowsBloqueo', label: 'No-shows para bloquear', hint: '0 = nunca bloquea solo' },
+  {
+    clave: 'entregadosParaLimpiar',
+    label: 'Entregados seguidos para volver a normal',
+    hint: '0 = no se limpia nunca',
+  },
+] as const satisfies readonly { clave: keyof Reputacion; label: string; hint: string }[];
+
+/** Mismo texto que el 400 de la API (§8.4). */
+export const REPUTACION_ORDEN = 'El bloqueo tiene que pedir más no-shows que la transferencia.';
+
+/** Con las dos reglas prendidas, el bloqueo tiene que pedir más no-shows que la transferencia. */
+export function errorReputacion(r: Reputacion): string | undefined {
+  const { noShowsTransferencia: t, noShowsBloqueo: b } = r;
+  return t > 0 && b > 0 && b <= t ? REPUTACION_ORDEN : undefined;
+}
 
 /** Largo de la característica que se muestra al separar `telefonoLocal` (la del local: 336). */
 const LARGO_CARACTERISTICA = 3;
@@ -84,7 +110,7 @@ export function aFormulario(settings: Settings): AjustesForm {
     caracteristica: nacional.slice(0, LARGO_CARACTERISTICA),
     numero: nacional.slice(LARGO_CARACTERISTICA),
     mensajes: { ...settings.mensajes },
-    reputacion: settings.reputacion,
+    reputacion: { ...settings.reputacion },
   };
 }
 
@@ -130,6 +156,9 @@ export function validar(
     if (!form.mensajes[clave].trim())
       errores[`mensaje-${clave}`] = 'El mensaje no puede quedar vacío.';
   }
+
+  const reputacion = errorReputacion(form.reputacion);
+  if (reputacion) errores.reputacion = reputacion;
 
   if (
     Object.keys(errores).length > 0 ||

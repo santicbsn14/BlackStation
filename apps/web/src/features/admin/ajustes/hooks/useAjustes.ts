@@ -2,7 +2,7 @@ import type { UpdateSettingsRequest } from '@blackstation/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { getAdminOrders, updateSettings } from '../../../../services';
-import { orderKeys, settingsKeys, slotKeys } from '../../../../services/queryKeys';
+import { customerKeys, orderKeys, settingsKeys, slotKeys } from '../../../../services/queryKeys';
 import { useToastError } from '../../hooks/useToastError';
 
 /** `PUT /admin/settings` con el documento completo. Los 400 los muestra el formulario. */
@@ -16,6 +16,8 @@ export function useUpdateSettings() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: settingsKeys.all });
       void queryClient.invalidateQueries({ queryKey: slotKeys.all });
+      // Cambiar `reputacion` recalcula el estado de los clientes (§8.4).
+      void queryClient.invalidateQueries({ queryKey: customerKeys.all });
     },
   });
 }

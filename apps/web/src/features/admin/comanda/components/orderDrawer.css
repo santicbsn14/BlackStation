@@ -30,6 +30,11 @@
     gap: var(--space-2);
   }
 
+  .adm-detalle__reputacion {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+  }
+
   .adm-detalle__hora {
     font-size: var(--fs-lg);
 

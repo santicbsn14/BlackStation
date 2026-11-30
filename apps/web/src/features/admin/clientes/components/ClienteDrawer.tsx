@@ -10,6 +10,8 @@ import { horaLocal } from '../../../../lib/hora';
 import { formatearTelefono } from '../../../../lib/telefono';
 import { waLink } from '../../../../lib/whatsapp';
 import { ETIQUETA_REPUTACION, ReputacionBadge } from '../../components/ReputacionBadge';
+import { porQueReputacion } from '../../components/reputacionTexto';
+import { useAdminSettings } from '../../hooks/useAdminSettings';
 import { useUpdateCustomer } from '../hooks/useClientes';
 import './clienteDrawer.css';
 
@@ -29,6 +31,7 @@ type ClienteDrawerProps = {
 export function ClienteDrawer({ customer, onClose }: ClienteDrawerProps) {
   const id = useId();
   const actualizar = useUpdateCustomer();
+  const settings = useAdminSettings();
   const { telefono } = customer;
   const ultimo = customer.ultimoPedidoAt;
 
@@ -65,6 +68,13 @@ export function ClienteDrawer({ customer, onClose }: ClienteDrawerProps) {
             <dd className="u-tabular">{customer.noShows}</dd>
           </div>
         </dl>
+
+        <section className="adm-cliente__porque" aria-labelledby={`${id}-porque`}>
+          <h3 id={`${id}-porque`} className="adm-cliente__porque-titulo">
+            Por qué
+          </h3>
+          <p>{porQueReputacion(customer, settings.data?.reputacion)}</p>
+        </section>
 
         <Field
           id={`${id}-estado`}

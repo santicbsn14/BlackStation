@@ -39,4 +39,19 @@
       font-weight: var(--fw-bold);
     }
   }
+
+  .adm-cliente__porque {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface-2);
+    border-radius: var(--radius-md);
+  }
+
+  .adm-cliente__porque-titulo {
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    letter-spacing: 0.08em;
+  }
 }

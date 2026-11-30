@@ -2,7 +2,9 @@ import {
   ESTADOS_CUSTOMER,
   ESTADOS_PEDIDO,
   MOTIVOS_CANCELACION_PANEL,
+  REPUTACION_MAX,
   TELEFONO_REGEX,
+  evaluarReputacion,
   getFranjasDeFecha,
   getJornada,
   puedeTransicionar,
@@ -29,6 +31,7 @@ import {
   type Order,
   type Product,
   type ReprintOrderResponse,
+  type Reputacion,
   type Settings,
   type UpdateCategoryRequest,
   type UpdateCustomerRequest,
@@ -44,7 +47,16 @@ import {
   type UpdateSlotResponse,
 } from '@blackstation/shared';
 import type { ProductPhoto } from '../types';
-import { isForceOpen, liberarCupo, requireAuth, sumarAlCustomer, vencerPendientes } from './common';
+import {
+  evaluarCustomer,
+  historialDe,
+  isForceOpen,
+  liberarCupo,
+  recalcularReputaciones,
+  requireAuth,
+  sumarAlCustomer,
+  vencerPendientes,
+} from './common';
 import { latency, mockError, newObjectId } from './mockUtils';
 import { getDb, saveDb, type MockDb } from './store';
 
@@ -163,11 +175,15 @@ export async function updateOrderEstado(
   } else if (estado === 'entregado') {
     order.entregadoAt = ahoraIso;
     sumarAlCustomer(db, order.cliente.telefono, 'entregados', ahoraIso);
+    evaluarCustomer(db, order.cliente.telefono, ahoraIso);
   } else {
     order.canceladoAt = ahoraIso;
     order.motivoCancelacion = motivo;
     liberarCupo(db, order, ahoraIso);
-    if (motivo === 'no_retiro') sumarAlCustomer(db, order.cliente.telefono, 'noShows', ahoraIso);
+    if (motivo === 'no_retiro') {
+      sumarAlCustomer(db, order.cliente.telefono, 'noShows', ahoraIso);
+      evaluarCustomer(db, order.cliente.telefono, ahoraIso);
+    }
   }
   saveDb();
   return structuredClone(order);
@@ -666,11 +682,7 @@ function validarSettings(request: UpdateSettingsRequest): Omit<Settings, '_id' |
     typeof request.telefonoLocal === 'string' && TELEFONO_REGEX.test(request.telefonoLocal),
     'El teléfono del local no es válido.',
   );
-  validar(
-    request.reputacion === undefined ||
-      (typeof request.reputacion === 'object' && request.reputacion !== null),
-    '`reputacion` no es válida.',
-  );
+  const reputacion = validarReputacion(request.reputacion);
 
   return {
     horarios: horarios(request.horarios),
@@ -688,9 +700,36 @@ function validarSettings(request: UpdateSettingsRequest): Omit<Settings, '_id' |
       pedirTransferencia: texto(mensajes.pedirTransferencia, 'el mensaje de transferencia'),
       recordatorio: texto(mensajes.recordatorio, 'el mensaje de recordatorio'),
     },
-    reputacion: request.reputacion,
+    reputacion,
   };
 }
+
+const REPUTACION_RANGO = `Los valores de reputación tienen que ser enteros entre 0 y ${REPUTACION_MAX}.`;
+const REPUTACION_ORDEN = 'El bloqueo tiene que pedir más no-shows que la transferencia.';
+
+/** §8.4: los tres umbrales enteros 0–99 y, con las dos reglas prendidas, bloqueo > transferencia. */
+function validarReputacion(valor: unknown): Reputacion {
+  validar(typeof valor === 'object' && valor !== null, REPUTACION_RANGO);
+  const { noShowsTransferencia, noShowsBloqueo, entregadosParaLimpiar } = valor as Record<
+    string,
+    unknown
+  >;
+  const enRango = (n: unknown): n is number => esEntero(n, 0) && n <= REPUTACION_MAX;
+  validar(
+    enRango(noShowsTransferencia) && enRango(noShowsBloqueo) && enRango(entregadosParaLimpiar),
+    REPUTACION_RANGO,
+  );
+  validar(
+    noShowsTransferencia === 0 || noShowsBloqueo === 0 || noShowsBloqueo > noShowsTransferencia,
+    REPUTACION_ORDEN,
+  );
+  return { noShowsTransferencia, noShowsBloqueo, entregadosParaLimpiar };
+}
+
+const mismaReputacion = (a: Reputacion, b: Reputacion) =>
+  a.noShowsTransferencia === b.noShowsTransferencia &&
+  a.noShowsBloqueo === b.noShowsBloqueo &&
+  a.entregadosParaLimpiar === b.entregadosParaLimpiar;
 
 export async function getAdminSettings(): Promise<AdminSettingsResponse> {
   await latency();
@@ -704,11 +743,17 @@ export async function updateSettings(
   await latency();
   requireAuth();
   const db = getDb();
+  const anterior = db.settings.reputacion;
+  const ahoraIso = new Date().toISOString();
   db.settings = {
     _id: db.settings._id,
     ...validarSettings(request),
-    updatedAt: new Date().toISOString(),
+    updatedAt: ahoraIso,
   };
+  // Si cambiaron las reglas, recalcula a todos antes de responder (§8.4).
+  if (!mismaReputacion(anterior, db.settings.reputacion)) {
+    recalcularReputaciones(db, db.settings.reputacion, ahoraIso);
+  }
   saveDb();
   return structuredClone(db.settings);
 }
@@ -763,14 +808,23 @@ export async function updateCustomer(
   const customer = db.customers.find((c) => c.telefono === telefono);
   if (!customer) throw mockError('CUSTOMER_NOT_FOUND', 'No encontramos ese cliente.');
 
-  // Cambiar `estado` desde el panel lo marca manual, salvo `estadoManual: false` explícito.
-  if (estado !== undefined) {
-    customer.estado = estado;
-    customer.estadoManual = estadoManual ?? true;
-  } else if (estadoManual !== undefined) {
-    customer.estadoManual = estadoManual;
+  // Cambiar `estado` desde el panel lo marca manual, salvo `estadoManual: false` explícito. Si
+  // queda `estadoManual = false`, el estado sale de recalcular (el que vino se ignora).
+  const ahoraIso = new Date().toISOString();
+  const manual = estadoManual ?? (estado !== undefined || undefined);
+  let nuevo = estado;
+  if (manual === false) {
+    const r = evaluarReputacion(historialDe(db, telefono), db.settings.reputacion);
+    nuevo = r.estado;
+    customer.noShowsVigentes = r.noShowsVigentes;
+    customer.entregadosSeguidos = r.entregadosSeguidos;
   }
-  customer.updatedAt = new Date().toISOString();
+  if (manual !== undefined) customer.estadoManual = manual;
+  if (nuevo !== undefined && nuevo !== customer.estado) {
+    customer.estado = nuevo;
+    customer.estadoCambiadoAt = ahoraIso;
+  }
+  customer.updatedAt = ahoraIso;
   saveDb();
   return structuredClone(customer);
 }

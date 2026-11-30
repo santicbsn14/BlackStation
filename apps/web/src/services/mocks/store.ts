@@ -15,7 +15,7 @@ import settingsJson from './data/settings.json';
 
 const STORAGE_KEY = 'bs-mock-db';
 /** Subir si cambian los fixtures o la forma del store: fuerza un reseed. */
-const VERSION = 2;
+const VERSION = 3;
 
 export type MockDb = {
   version: number;

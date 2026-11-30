@@ -8,6 +8,9 @@
     "noShows": 3,
     "estado": "bloqueado",
     "estadoManual": true,
+    "noShowsVigentes": 3,
+    "entregadosSeguidos": 0,
+    "estadoCambiadoAt": "2026-09-10T23:30:00.000Z",
     "ultimoPedidoAt": "2026-09-10T23:30:00.000Z",
     "createdAt": "2026-08-01T12:00:00.000Z",
     "updatedAt": "2026-09-10T23:30:00.000Z"
@@ -21,6 +24,9 @@
     "noShows": 1,
     "estado": "requiereTransferencia",
     "estadoManual": true,
+    "noShowsVigentes": 1,
+    "entregadosSeguidos": 1,
+    "estadoCambiadoAt": "2026-09-12T23:30:00.000Z",
     "ultimoPedidoAt": "2026-09-12T23:30:00.000Z",
     "createdAt": "2026-08-01T12:00:00.000Z",
     "updatedAt": "2026-09-12T23:30:00.000Z"

@@ -11,6 +11,7 @@ import { Table, type TableColumn } from '../../../../components/Table';
 import { useDebouncedValue } from '../../../../hooks/useDebouncedValue';
 import { formatearTelefono } from '../../../../lib/telefono';
 import { ReputacionBadge } from '../../components/ReputacionBadge';
+import { noShowsVigentes } from '../../components/reputacionTexto';
 import { ClienteDrawer } from '../components/ClienteDrawer';
 import { useClientes } from '../hooks/useClientes';
 import './clientesPage.css';
@@ -62,13 +63,18 @@ const COLUMNAS: TableColumn<Customer>[] = [
     header: 'Estado',
     shrink: true,
     render: (c) => (
-      <span className="adm-clientes__estado">
-        <ReputacionBadge estado={c.estado} />
-        {c.estadoManual && (
-          <span className="adm-clientes__manual" title="Estado manual">
-            <Icon name="lock" />
-            <span className="u-visually-hidden">Estado manual</span>
-          </span>
+      <span className="adm-clientes__reputacion">
+        <span className="adm-clientes__estado">
+          <ReputacionBadge estado={c.estado} />
+          {c.estadoManual && (
+            <span className="adm-clientes__manual" title="Estado manual">
+              <Icon name="lock" />
+              <span className="u-visually-hidden">Estado manual</span>
+            </span>
+          )}
+        </span>
+        {c.noShowsVigentes > 0 && (
+          <span className="adm-clientes__vigentes">{noShowsVigentes(c.noShowsVigentes)}</span>
         )}
       </span>
     ),
