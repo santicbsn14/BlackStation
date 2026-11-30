@@ -13,10 +13,10 @@
 | 04 | Panel: login, comanda, catálogo, franjas, clientes y ajustes (+ services/mocks admin) | ✅ Cerrada — Demo 2 aprobada por la clienta con el ajuste de 04e |
 | 05 | API (`apps/api`): Express por capas, MongoDB, auth y job de vencimiento | ✅ Cerrada (en producción) — deploy siguiendo [DEPLOY.md](DEPLOY.md) |
 | 07 | Print server (`apps/print-server`): ESC/POS + PM2 | En curso — probado en la compu de Santiago; falta la instalación en el local |
-| 06 | Reglas de reputación de clientes | Cerrada en código — falta correr `reputacion:recalcular` en producción (DEPLOY.md §5.4) |
-| 08 | Pulido y salida a producción (marca definitiva, settings reales) | Pendiente (después de 06) |
+| 06 | Reglas de reputación de clientes | ✅ Cerrada — en producción; `reputacion:recalcular` corrido el 2026-11-30 (0 clientes cambiaron de estado) |
+| 08 | Pulido y salida a producción (marca definitiva, settings reales) | Pendiente (siguiente) |
 
-Orden de lo que falta: **07 → 06 → 08**.
+Orden de lo que falta: **instalación de la 07 en el local + 08**.
 
 ## Documentos
 
@@ -40,6 +40,16 @@ Orden de lo que falta: **07 → 06 → 08**.
 En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
+
+### 2026-11-30 — Etapa 06 cerrada
+- `reputacion:recalcular:prod` corrido en producción desde Windows (PowerShell, contra Atlas, como
+  en [DEPLOY.md](DEPLOY.md) §5.4). Resultado: `Reputación recalculada: 0 clientes cambiaron de
+  estado.`
+- Lo que se aprendió al correrlo (sumado como nota en DEPLOY.md §5.4):
+  - En PowerShell la URI va **entre comillas simples** (`'mongodb+srv://…'`).
+  - Un `&w=majority` con un carácter de más al final da `No write concern mode named 'majority'`.
+    Se puede sacar ese parámetro de la URI.
+  - Una URI cortada en el `?` da `URI option "" cannot be specified`.
 
 ### 2026-11-30 — Etapa 06b: reputación (panel y mocks)
 - **Mocks** (`services/mocks`): `common.ts` suma `historialDe`, `evaluarCustomer` y

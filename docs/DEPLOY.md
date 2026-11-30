@@ -262,6 +262,15 @@ esa terminal**.
 - En desarrollo (contra `blackstation-dev`, con `apps/api/.env`):
   `npm run reputacion:recalcular -w @blackstation/api`.
 
+**Errores comunes con la URI** (vistos al correrlo en producción, el 2026-11-30):
+
+- En PowerShell la URI va **entre comillas simples** (`'mongodb+srv://…'`): con comillas dobles,
+  PowerShell interpreta el `$` que pueda tener la contraseña.
+- `No write concern mode named 'majority…'`: el `&w=majority` quedó con un carácter de más al final
+  (al copiar y pegar). Corregirlo o sacar ese parámetro de la URI.
+- `URI option "" cannot be specified`: la URI quedó cortada en el `?`. Pegarla completa o sacar el
+  `?` del final.
+
 ---
 
 ## 6. Render — Web (Static Site)
