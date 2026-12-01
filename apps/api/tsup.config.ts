@@ -6,6 +6,7 @@ export default defineConfig({
     index: 'src/index.ts',
     'seed/index': 'src/seed/index.ts',
     'scripts/recalcularReputaciones': 'src/scripts/recalcularReputaciones.ts',
+    'scripts/borrarCatalogo': 'src/scripts/borrarCatalogo.ts',
   },
   format: 'esm',
   target: 'node24',

@@ -14,7 +14,7 @@
 | 05 | API (`apps/api`): Express por capas, MongoDB, auth y job de vencimiento | ✅ Cerrada (en producción) — deploy siguiendo [DEPLOY.md](DEPLOY.md) |
 | 07 | Print server (`apps/print-server`): ESC/POS + PM2 | En curso — probado en la compu de Santiago; falta la instalación en el local |
 | 06 | Reglas de reputación de clientes | ✅ Cerrada — en producción; `reputacion:recalcular` corrido el 2026-11-30 (0 clientes cambiaron de estado) |
-| 08 | Pulido y salida a producción (marca definitiva, settings reales) | Pendiente (siguiente) |
+| 08 | Pulido y salida a producción (marca definitiva, settings reales) | En curso — 08a: script para borrar el catálogo de prueba |
 
 Orden de lo que falta: **instalación de la 07 en el local + 08**.
 
@@ -40,6 +40,34 @@ Orden de lo que falta: **instalación de la 07 en el local + 08**.
 En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
+
+### 2026-12-01 — Etapa 08a: script para borrar el catálogo de prueba
+- `apps/api`: script `catalogo:borrar` / `catalogo:borrar:prod` (`src/scripts/borrarCatalogo.ts`,
+  entrada nueva en tsup) con la lógica en `services/borrarCatalogo.ts` (`inventarioCatalogo`,
+  `borrarCatalogo`). Imprime `Conectado a <host> / <base>`. Sin `--confirmar` lista categorías,
+  productos, extras, fotos y clientes de prueba y no escribe nada. Con `--confirmar` borra las fotos
+  (una que falla va al log y sigue), vacía `products`, `categories` y `extras` y borra los clientes
+  de `seed/data/customers.json` que no tienen pedidos. Con todo vacío: `Nada para borrar.`
+- `DEPLOY.md` §5.5 y `CLAUDE.md` (comando nuevo, carpeta `scripts/`).
+- Tests: `borrarCatalogo.test.ts` (7: la función con `borrarFoto` mockeado y el script en un
+  proceso aparte, sin fotos ni variables de Cloudinary). api 412, print 50, shared 91. typecheck,
+  lint, test, `build` y `build:api` pasan.
+
+**Desvíos y decisiones a revisar**
+- `destroyImage` recibe las credenciales como segundo parámetro opcional (default: `getEnv()`, la
+  API no cambia). `getEnv()` valida el env completo de la API y el script solo pide `MONGODB_URI`;
+  las tres variables de Cloudinary se leen aparte y son opcionales.
+- Si faltan las variables de Cloudinary y hay fotos, el script sale con código 1 sin borrar nada.
+  Sin `--confirmar` también lo avisa.
+- "Nada para borrar." cuando las tres colecciones están vacías y no queda ningún cliente de prueba
+  borrable (uno con pedidos no cuenta).
+- Los tests corren con la ruta en `C:\` mayúscula: desde `c:\` Vitest carga dos copias y todas las
+  suites fallan con "failed to find the current suite" (pasa también sin este cambio).
+- **El catálogo de producción no era el del seed `--demo`:** eran 2 categorías (Burguers,
+  Sandwich), 5 productos con foto y 2 extras de prueba cargados a mano, y no estaban los clientes de
+  prueba. Se borran con este script. El criterio contra `blackstation-dev` quedó cubierto con una
+  corrida sin `--confirmar` contra producción (`apps/api/.env` apunta a la base `blackstation`), que
+  listó todo eso y no borró nada.
 
 ### 2026-11-30 — Etapa 06 cerrada
 - `reputacion:recalcular:prod` corrido en producción desde Windows (PowerShell, contra Atlas, como

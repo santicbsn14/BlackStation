@@ -271,6 +271,51 @@ esa terminal**.
 - `URI option "" cannot be specified`: la URI quedó cortada en el `?`. Pegarla completa o sacar el
   `?` del final.
 
+### 5.5 Borrar el catálogo de prueba (Etapa 08, una sola vez)
+
+Deja la base sin el catálogo del seed `--demo` **antes de cargar el catálogo real**. Borra **todo**
+el catálogo (categorías, productos y extras), las fotos de Cloudinary de esos productos y los dos
+clientes de prueba del seed (solo si no tienen pedidos). No toca pedidos, franjas, `settings`,
+`counters`, usuarios ni otros clientes.
+
+Se corre desde una compu local contra Atlas de producción, igual que 5.4. Solo pide `MONGODB_URI`;
+si algún producto tiene foto, hacen falta también `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y
+`CLOUDINARY_API_SECRET` (las de producción, sección 3). Sin ellas y con fotos, no borra nada y lo
+dice.
+
+En PowerShell, desde la raíz del repo, con el código ya actualizado:
+
+```powershell
+npm ci
+npm run build:api
+$env:MONGODB_URI = 'URI-DE-PRODUCCION'
+$env:CLOUDINARY_CLOUD_NAME = 'CLOUD-NAME'
+$env:CLOUDINARY_API_KEY = 'API-KEY'
+$env:CLOUDINARY_API_SECRET = 'API-SECRET'
+npm run catalogo:borrar:prod -w @blackstation/api
+```
+
+1. **Primero sin `--confirmar`**: imprime contra qué está conectado (`Conectado a <host> / <base>`),
+   la lista de categorías, productos y extras, cuántas fotos se borrarían y si están los clientes de
+   prueba. Termina con `Nada borrado. Para borrar, correr con --confirmar.` Revisar que el host y la
+   base sean los de producción y que la lista sea la del catálogo de prueba.
+2. **Después, con `--confirmar`** (los `--` separan los argumentos de npm de los del script):
+   ```powershell
+   npm run catalogo:borrar:prod -w @blackstation/api -- --confirmar
+   ```
+   Imprime cuántas fotos se borraron y cuántos documentos de cada colección. Una foto que Cloudinary
+   no pudo borrar queda en el log y el resto sigue.
+
+Al terminar, **cerrar esa terminal**. Se puede correr de nuevo: con todo vacío imprime
+`Nada para borrar.`
+
+- Las mismas notas de la URI de 5.4: **entre comillas simples** y ojo con el `&w=majority` con un
+  carácter de más al final.
+- En desarrollo (con `apps/api/.env`): `npm run catalogo:borrar -w @blackstation/api`.
+
+**Una vez cargado el catálogo real, no se vuelve a correr: borra todo el catálogo, no solo el de
+prueba.**
+
 ---
 
 ## 6. Render — Web (Static Site)

@@ -11,6 +11,8 @@
     "seed:prod": "node dist/seed/index.js",
     "reputacion:recalcular": "tsx --env-file-if-exists=.env src/scripts/recalcularReputaciones.ts",
     "reputacion:recalcular:prod": "node dist/scripts/recalcularReputaciones.js",
+    "catalogo:borrar": "tsx --env-file-if-exists=.env src/scripts/borrarCatalogo.ts",
+    "catalogo:borrar:prod": "node dist/scripts/borrarCatalogo.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

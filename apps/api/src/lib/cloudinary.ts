@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { getEnv } from '../config/env';
+import { getEnv, type Env } from '../config/env';
 import { now } from './clock';
 
 // Cloudinary sin SDK (§8.2): firma de params y `image/destroy` con `fetch` nativo.
@@ -41,18 +41,27 @@ export function esFotoPropia(fotoUrl: string, fotoPublicId: string): boolean {
   );
 }
 
+export type CredencialesCloudinary = Pick<
+  Env,
+  'CLOUDINARY_CLOUD_NAME' | 'CLOUDINARY_API_KEY' | 'CLOUDINARY_API_SECRET'
+>;
+
 /**
  * Borra una imagen (`POST image/destroy`). Tira si Cloudinary no responde 2xx. Devuelve el
- * `result` de Cloudinary (`ok`, `not found`).
+ * `result` de Cloudinary (`ok`, `not found`). Las credenciales salen del env de la API salvo que se
+ * pasen (los scripts que no validan el env completo).
  */
-export async function destroyImage(publicId: string): Promise<string> {
-  const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY } = getEnv();
+export async function destroyImage(
+  publicId: string,
+  credenciales: CredencialesCloudinary = getEnv(),
+): Promise<string> {
+  const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = credenciales;
   const timestamp = timestampCloudinary();
   const form = new URLSearchParams({
     public_id: publicId,
     timestamp: String(timestamp),
     api_key: CLOUDINARY_API_KEY,
-    signature: firmarParams({ public_id: publicId, timestamp }),
+    signature: firmarParams({ public_id: publicId, timestamp }, CLOUDINARY_API_SECRET),
   });
 
   const res = await fetch(

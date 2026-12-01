@@ -56,6 +56,7 @@ black-station/
 | `npm run seed -w @blackstation/api` | Settings + usuario admin (idempotente). `-- --demo` suma el catálogo de prueba. |
 | `npm run seed:prod -w @blackstation/api` | El mismo seed ya compilado (`dist/seed`), sin `tsx` ni `.env`: el de Render. Requiere `build:api`. |
 | `npm run reputacion:recalcular -w @blackstation/api` | Recalcula la reputación de todos los customers (§3.6) con `tsx` + `.env`. Solo pide `MONGODB_URI`. `reputacion:recalcular:prod` es la versión compilada (`dist/scripts`); en producción se corre una vez (DEPLOY.md §5.4). |
+| `npm run catalogo:borrar -w @blackstation/api` | Borra todo el catálogo (categorías, productos, extras y sus fotos) y los clientes de prueba sin pedidos. Sin `-- --confirmar` solo lista. Pide `MONGODB_URI` (+ Cloudinary si hay fotos). `catalogo:borrar:prod` es la versión compilada; en producción se corre una vez, antes de cargar el catálogo real (DEPLOY.md §5.5). |
 | `npm run typecheck` | `tsc --noEmit` en todos los workspaces. |
 | `npm run lint` | ESLint en todo el repo. |
 | `npm run test` | Vitest (`packages/shared`, `apps/api` con mongodb-memory-server y `apps/print-server` con fakes). |
@@ -197,7 +198,7 @@ apps/api/src/
 ├── middlewares/      ← errorHandler, notFound, validate, requireAdmin (JWT), requirePrintKey (X-Print-Key)
 ├── jobs/
 ├── lib/              ← AppError, clock (now()), texto (normalizarBusqueda, escaparRegex), loginLimiter, logIp
-├── scripts/          ← CLIs de mantenimiento (recalcularReputaciones.ts)
+├── scripts/          ← CLIs de mantenimiento (recalcularReputaciones.ts, borrarCatalogo.ts)
 └── seed/             ← index.ts (CLI) + runSeed.ts + data/*.json (copias de los mocks)
 ```
 
