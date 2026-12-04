@@ -6,6 +6,7 @@ import { useLogout } from '../../features/admin/hooks/useLogout';
 import { usePendientesCount } from '../../features/admin/hooks/usePendientesCount';
 import { useSessionTimeout } from '../../features/admin/hooks/useSessionTimeout';
 import { useSimulador } from '../../features/admin/hooks/useSimulador';
+import { useNoIndex } from '../../hooks/useNoIndex';
 import './adminLayout.css';
 
 type Seccion = { to: string; label: string; icon: IconName; end: boolean };
@@ -24,6 +25,7 @@ export function AdminLayout() {
   const navigation = useNavigation();
   useSessionTimeout();
   useSimulador();
+  useNoIndex();
 
   // Mientras baja el chunk de la pantalla (lazy), Skeleton en lugar de la pantalla anterior.
   const cargando =

@@ -105,7 +105,7 @@ apps/web/src/
 │   ├── index.ts            ← exporta api o mocks según VITE_USE_MOCKS
 │   ├── api/                ← implementación real
 │   └── mocks/              ← implementación mock + data/*.json + store
-├── hooks/                  ← genéricos (useAhora, useCountdown, useBeep, useDocumentTitle, useDebouncedValue)
+├── hooks/                  ← genéricos (useAhora, useCountdown, useBeep, useDocumentTitle, useDebouncedValue, useNoIndex)
 └── lib/                    ← helpers solo de front (wa.me, plantillas, hora, teléfono, storage, sesión)
 ```
 
@@ -126,6 +126,10 @@ apps/web/src/
 | `/admin/clientes` | Reputación | lazy + `RequireAuth` |
 | `/admin/ajustes` | Settings | lazy + `RequireAuth` |
 | `*` | 404 | eager |
+
+Indexación: el catálogo (`/`) es indexable; `/admin` (login incluido), `/checkout` y
+`/pedido/:codigo` llaman `useNoIndex` (meta `robots` `noindex, nofollow` mientras están montados).
+`public/robots.txt` permite todo a propósito.
 
 React Router con `createBrowserRouter`. Todo `/admin` con `lazy` para que la app pública no
 descargue el panel (ni su CSS).
@@ -180,6 +184,7 @@ Flujo obligatorio: **componente → hook de la feature → TanStack Query → se
 | `VITE_USE_MOCKS` | `true` = usa `services/mocks`. |
 | `VITE_FORCE_OPEN` | Mocks: ignora `horarios` y genera franjas desde ahora (para desarrollar de día). Con la API real indica que la API corre con `FORCE_OPEN`. En ambos modos marca `jornadaForzada`. |
 | `VITE_MOCK_SIMULAR` | Solo mocks: con el panel abierto, simula un pedido cada 30–60 s (demo). |
+| `VITE_SITE_URL` | URL pública de la web, sin barra final. `index.html` la usa (`%VITE_SITE_URL%`) para `og:url` y `og:image`. Obligatoria en el build de producción: si falta, `vite.config.ts` corta el build. |
 
 ## apps/api
 

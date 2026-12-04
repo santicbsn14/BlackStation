@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { Button, btnClass } from '../../../../components/Button';
 import { Field, Input, Textarea, fieldAria } from '../../../../components/Field';
 import { Skeleton } from '../../../../components/Skeleton';
+import { useNoIndex } from '../../../../hooks/useNoIndex';
 import { waLink } from '../../../../lib/whatsapp';
 import { useCart, useCartView } from '../../carrito/hooks/useCart';
 import { useEstadoLocal } from '../../hooks/useEstadoLocal';
@@ -17,6 +18,7 @@ import { CHECKOUT_IDS, useCheckoutForm } from '../hooks/useCheckoutForm';
 import './checkoutPage.css';
 
 export function CheckoutPage() {
+  useNoIndex();
   const navigate = useNavigate();
   const { lineas, revalidar, abrirDrawer } = useCart();
 

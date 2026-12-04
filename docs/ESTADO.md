@@ -14,7 +14,7 @@
 | 05 | API (`apps/api`): Express por capas, MongoDB, auth y job de vencimiento | ✅ Cerrada (en producción) — deploy siguiendo [DEPLOY.md](DEPLOY.md) |
 | 07 | Print server (`apps/print-server`): ESC/POS + PM2 | En curso — probado en la compu de Santiago; falta la instalación en el local |
 | 06 | Reglas de reputación de clientes | ✅ Cerrada — en producción; `reputacion:recalcular` corrido el 2026-11-30 (0 clientes cambiaron de estado) |
-| 08 | Pulido y salida a producción (marca definitiva, settings reales) | En curso — 08a: script para borrar el catálogo de prueba |
+| 08 | Pulido y salida a producción (marca definitiva, settings reales) | En curso — 08a: catálogo de prueba borrado en producción; 08b: indexación, preview del link y texto de la comanda |
 
 Orden de lo que falta: **instalación de la 07 en el local + 08**.
 
@@ -40,6 +40,40 @@ Orden de lo que falta: **instalación de la 07 en el local + 08**.
 En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
+
+### 2026-12-04 — Etapa 08b: indexación, preview del link y texto de la comanda
+- `apps/web/public/robots.txt` (`Allow: /`, sin bloquear `/admin` para que Google vea el
+  `noindex`).
+- `hooks/useNoIndex.ts`: meta `robots` `noindex, nofollow` mientras el componente está montado
+  (cada uso agrega y saca el suyo). Lo llaman `AdminLayout`, `LoginPage`, `CheckoutPage` y
+  `PedidoPage`; el catálogo queda indexable.
+- `index.html`: `description`, Open Graph (`og:url` y `og:image` absolutos con
+  `%VITE_SITE_URL%`, imagen 1200×630), `twitter:card` y `theme-color` `#0C0C0C`.
+- `VITE_SITE_URL` nueva (`.env.example`, `CLAUDE.md`, `DEPLOY.md` §6 y §10). `vite.config.ts`
+  corta el build de producción si falta, no empieza con `http(s)://` o termina en `/`.
+- `public/og.png` provisoria (logo centrado sobre `#0C0C0C`, 11 KB), generada con sharp desde una
+  carpeta temporal. Anotada en `DESIGN_SYSTEM.md` §10.
+- `DEPLOY.md` §6: paso 6, header `X-Robots-Tag: noindex` para `/admin/*` en el Static Site.
+- Comanda: `porQueReputacionCorto` devuelve "puesto a mano" para un cliente manual con 0
+  no-shows vigentes.
+- Verificado con mocks en Edge (playwright-core desde una carpeta temporal): meta `noindex` en
+  `/admin/login`, `/admin`, `/checkout` y `/pedido/:codigo`; no en `/`, tampoco al volver de
+  `/admin` a `/` sin recargar. El drawer de un pedido del fixture manual con 0 vigentes muestra
+  "· puesto a mano". `dist` con las meta absolutas, `robots.txt` y `og.png` en la raíz.
+- typecheck, lint, test (api 412, print 50, shared 91) y `build` pasan; `build` sin
+  `VITE_SITE_URL` falla con el mensaje.
+
+**Desvíos y decisiones a revisar**
+- El login no está dentro de `AdminLayout` (es otra ruta): `useNoIndex` se llama en los dos en vez
+  de cambiar el router.
+- No había fixture manual con 0 vigentes: `5493362222222` (requiere transferencia, manual) pasa a
+  `noShowsVigentes: 0` y se sube la versión de `bs-mock-db` (4) para forzar el reseed. El caso
+  "N no-shows (a mano)" lo sigue cubriendo `5493361111111` (3 vigentes).
+- `apps/web` no tiene tests: `porQueReputacionCorto` no tenía y no se sumaron.
+- La validación de `VITE_SITE_URL` corre en todo `vite build` de producción, **también el de la
+  demo de Vercel**: si se redeploya hay que cargarla ahí (la URL de Vercel).
+- `apps/web/.env` local: se sumó `VITE_SITE_URL=http://localhost:5173` para que `npm run build`
+  pase (no se commitea).
 
 ### 2026-12-01 — Etapa 08a: script para borrar el catálogo de prueba
 - `apps/api`: script `catalogo:borrar` / `catalogo:borrar:prod` (`src/scripts/borrarCatalogo.ts`,
@@ -68,6 +102,8 @@ En Vercel las mismas variables van en el dashboard.
   prueba. Se borran con este script. El criterio contra `blackstation-dev` quedó cubierto con una
   corrida sin `--confirmar` contra producción (`apps/api/.env` apunta a la base `blackstation`), que
   listó todo eso y no borró nada.
+- **Corrido en producción el 2026-12-04** (`catalogo:borrar:prod -- --confirmar`): 2 categorías,
+  5 productos, 2 extras y 5 fotos borradas.
 
 ### 2026-11-30 — Etapa 06 cerrada
 - `reputacion:recalcular:prod` corrido en producción desde Windows (PowerShell, contra Atlas, como

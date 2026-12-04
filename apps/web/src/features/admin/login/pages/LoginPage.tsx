@@ -5,6 +5,7 @@ import { Button } from '../../../../components/Button';
 import { Field, Input, fieldAria } from '../../../../components/Field';
 import { Icon } from '../../../../components/Icon';
 import { useToast } from '../../../../components/Toast';
+import { useNoIndex } from '../../../../hooks/useNoIndex';
 import { getSession, safeNextPath } from '../../../../lib/session';
 import { ApiError } from '../../../../services';
 import { useLogin } from '../hooks/useLogin';
@@ -13,6 +14,7 @@ import './loginPage.css';
 const ERROR_CREDENCIALES = 'Usuario o contraseña incorrectos';
 
 export function LoginPage() {
+  useNoIndex();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const loginMutation = useLogin();

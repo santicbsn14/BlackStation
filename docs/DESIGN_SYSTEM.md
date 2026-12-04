@@ -214,6 +214,7 @@ Se construyen en las Etapas 03 y 04, a medida que se necesitan:
 | `logo.svg` | Logo completo con texto en arco (hero, login del panel) | `apps/web/src/assets/brand/` |
 | `isotipo.svg` | Solo la hamburguesa (header mobile) | `apps/web/src/assets/brand/` |
 | `favicon.svg` | Isotipo sobre cuadrado negro redondeado | `apps/web/public/` |
+| `og.png` | Preview del link (WhatsApp, redes): 1200×630, < 300 KB | `apps/web/public/` |
 
 - Originales en `docs/brand/`.
 - El texto del logo está convertido a curvas (Archivo condensado): no depende de fuentes.
@@ -221,3 +222,7 @@ Se construyen en las Etapas 03 y 04, a medida que se necesitan:
 - El rótulo del header público **sí** es HTML: `isotipo.svg` + "BLACK STATION" en texto con
   Archivo condensado (eje `wdth`). Es un wordmark de navegación, no el logo.
 - **Placeholder:** se emprolija antes de producción (Etapa 08).
+- **`og.png` provisoria** (08b): fondo `#0C0C0C` con `logo.svg` centrado a ~60 % del alto,
+  generada una vez con sharp desde una carpeta temporal (no es dependencia del repo). Cuando lleguen
+  los assets finales se reemplaza el archivo con el mismo nombre y tamaño; `index.html` no cambia.
+  WhatsApp cachea el preview: un link ya compartido puede tardar en mostrar la nueva.

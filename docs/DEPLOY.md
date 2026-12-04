@@ -338,12 +338,18 @@ prueba.**
 | `VITE_USE_MOCKS` | `false` |
 | `VITE_API_URL` | `https://<api>.onrender.com` (sin `/` al final, sin `/api`) |
 | `VITE_FORCE_OPEN` | `false` |
+| `VITE_SITE_URL` | `https://<web>.onrender.com` (la URL pública de la web, sin `/` al final) |
 | `MONGOMS_DISABLE_POSTINSTALL` | `1` *(opcional, igual que en la API)* |
 
    - **No** cargar `NODE_ENV=production` acá: el build de la web necesita las devDependencies
      (Vite).
    - La versión de Node la toma del `.nvmrc` (24); si querés dejarlo explícito, sumá
      `NODE_VERSION=24`.
+   - `VITE_SITE_URL` arma las URLs absolutas del preview del link (`og:url`, `og:image`). Si
+     falta, el build falla a propósito. La URL `<web>.onrender.com` se conoce recién al crear el
+     sitio (paso 5): poné el nombre que elegiste en *Name*; si Render le agrega un sufijo, corregila
+     y redeployá. Si se pasa a un dominio propio (§10), cambiarla a `https://dominio.com.ar` y
+     redeployar.
    - Las `VITE_*` se "hornean" en el build: si cambiás una, hay que redeployar
      (**Manual Deploy → Deploy latest commit**).
 
@@ -357,6 +363,16 @@ prueba.**
    (`apps/web/vercel.json` es solo para la demo de Vercel; Render no lo lee.)
 
 5. **Create Static Site**. Cuando termine, la URL es `https://<web>.onrender.com`.
+
+6. **Headers** (Settings → Headers → **Add Header**), para que Google no indexe el panel:
+
+| Path | Name | Value |
+|---|---|---|
+| `/admin/*` | `X-Robots-Tag` | `noindex` |
+
+   Es un refuerzo: la app ya pone `<meta name="robots" content="noindex, nofollow">` en `/admin`,
+   `/checkout` y `/pedido/:codigo`. `robots.txt` **no** bloquea `/admin` a propósito: si Google no
+   puede entrar, no ve el `noindex`.
 
 ---
 
@@ -446,6 +462,8 @@ hacer falta para eso, pero se mantiene por las alertas.
    https://<web>.onrender.com,https://dominio.com.ar,https://www.dominio.com.ar
    ```
    y guardar (redeploya).
+7. **`VITE_SITE_URL`** del Static Site → `https://dominio.com.ar` y redeployar (§6): si no, el
+   preview del link sigue apuntando a `onrender.com`.
 
 La API puede seguir en `https://<api>.onrender.com`: no hace falta dominio propio para la API, y
 así no hay que tocar `VITE_API_URL`.

@@ -12,6 +12,7 @@ import { Button, btnClass } from '../../../../components/Button';
 import { Skeleton } from '../../../../components/Skeleton';
 import { useToast } from '../../../../components/Toast';
 import { useCountdown } from '../../../../hooks/useCountdown';
+import { useNoIndex } from '../../../../hooks/useNoIndex';
 import { waLink } from '../../../../lib/whatsapp';
 import { ApiError } from '../../../../services';
 import { ItemDetalle } from '../../components/ItemDetalle';
@@ -31,6 +32,7 @@ const ETIQUETA_ESTADO: Record<EstadoPedido, string> = {
 };
 
 export function PedidoPage() {
+  useNoIndex();
   const { codigo = '' } = useParams();
   const { data: order, error, isPending, isError, refetch } = useOrder(codigo);
   const settings = usePublicSettings();

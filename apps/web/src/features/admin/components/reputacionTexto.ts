@@ -65,7 +65,12 @@ export function porQueReputacion(customer: CustomerReputacion, reglas?: Reputaci
   return partes.join(' ');
 }
 
-/** Versión corta para la comanda: "1 no-show (automático)" / "3 no-shows (a mano)". */
+/**
+ * Versión corta para la comanda: "1 no-show (automático)" / "3 no-shows (a mano)". Puesto a mano
+ * sin no-shows vigentes: "puesto a mano" ("0 no-shows (a mano)" no explica por qué está así).
+ */
 export function porQueReputacionCorto(customer: CustomerReputacion): string {
-  return `${noShows(customer.noShowsVigentes)} (${customer.estadoManual ? 'a mano' : 'automático'})`;
+  const vigentes = customer.noShowsVigentes;
+  if (!customer.estadoManual) return `${noShows(vigentes)} (automático)`;
+  return vigentes === 0 ? 'puesto a mano' : `${noShows(vigentes)} (a mano)`;
 }
