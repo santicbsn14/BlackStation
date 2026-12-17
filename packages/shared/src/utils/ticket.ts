@@ -40,19 +40,20 @@ function precio(monto: number): string {
 }
 
 /**
- * Ticket para cocina, de arriba hacia abajo: hora de retiro, número, nombre, ítems (con quitados
- * y extras, sin precios, en doble alto), aclaración y al pie el total con `PAGADO` o `COBRAR $X`.
+ * Ticket para cocina, de arriba hacia abajo: hora de retiro, número y nombre (los tres `grande`),
+ * ítems `grande` con quitados y extras en doble alto (sin precios), aclaración y al pie el total
+ * con `PAGADO` o `COBRAR $X`.
  */
 export function armarTicket(order: OrderTicket): TicketLinea[] {
   const lineas: TicketLinea[] = [
-    linea(order.horaRetiro, { tamano: 'gigante', negrita: true, alineacion: 'centro' }),
+    linea(order.horaRetiro, { tamano: 'grande', negrita: true, alineacion: 'centro' }),
     linea(`#${order.numero}`, { tamano: 'grande', negrita: true, alineacion: 'centro' }),
-    linea(order.cliente.nombre, { negrita: true, alineacion: 'centro' }),
+    linea(order.cliente.nombre, { tamano: 'grande', negrita: true, alineacion: 'centro' }),
     linea(SEPARADOR),
   ];
 
   for (const item of order.items) {
-    lineas.push(linea(`${item.cantidad}× ${item.nombre}`, { tamano: 'alto', negrita: true }));
+    lineas.push(linea(`${item.cantidad}× ${item.nombre}`, { tamano: 'grande', negrita: true }));
     for (const quitado of item.quitados) {
       lineas.push(linea(`   SIN ${quitado}`, { tamano: 'alto' }));
     }

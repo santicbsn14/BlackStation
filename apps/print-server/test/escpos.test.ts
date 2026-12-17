@@ -103,14 +103,15 @@ describe('ticketABytes', () => {
     const sep = '-'.repeat(48);
     const n = { tamano: 'normal', negrita: false, alineacion: 'izquierda' } as const;
     const alto = { ...n, tamano: 'alto' } as const;
+    const grande = { tamano: 'grande', negrita: true, alineacion: 'centro' } as const;
 
     const esperado = [
       ...INICIO,
-      ...bytesLinea({ tamano: 'gigante', negrita: true, alineacion: 'centro' }, '21:30'),
-      ...bytesLinea({ tamano: 'grande', negrita: true, alineacion: 'centro' }, '#7'),
-      ...bytesLinea({ ...n, negrita: true, alineacion: 'centro' }, 'Ana'),
+      ...bytesLinea(grande, '21:30'),
+      ...bytesLinea(grande, '#7'),
+      ...bytesLinea(grande, 'Ana'),
       ...bytesLinea(n, sep),
-      ...bytesLinea({ ...alto, negrita: true }, [0x32, 0x9e, ...Buffer.from(' Lomo')]), // 2× Lomo
+      ...bytesLinea({ ...grande, alineacion: 'izquierda' }, [0x32, 0x9e, ...Buffer.from(' Lomo')]), // 2× Lomo
       ...bytesLinea(alto, '   SIN cebolla'),
       ...bytesLinea(alto, [...Buffer.from('   + Huevo '), 0x9e, 0x32]), // + Huevo ×2
       ...bytesLinea(n, sep),

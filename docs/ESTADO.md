@@ -41,6 +41,14 @@ En Vercel las mismas variables van en el dashboard.
 
 ## Registro de cambios
 
+### 2026-12-17 — Ticket: tamaños de letra
+- `armarTicket`: la hora de retiro baja de `gigante` a `grande` (ocupaba mucho y dejaba aire arriba
+  y abajo). El nombre del cliente pasa de `normal` a `grande` y los ítems de `alto` a `grande`
+  (24 columnas: los nombres largos ocupan dos renglones). Quitados, extras y el pie no cambian.
+- Tests de `shared` y del print server, y `DESIGN_SYSTEM.md` §7 actualizados.
+- Para que el cambio llegue al papel hay que reinstalar el print server en la notebook del local
+  (`npm run pack:print`).
+
 ### 2026-12-04 — Etapa 08b: indexación, preview del link y texto de la comanda
 - `apps/web/public/robots.txt` (`Allow: /`, sin bloquear `/admin` para que Google vea el
   `noindex`).

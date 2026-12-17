@@ -176,14 +176,15 @@ literales y **solo estos**:
 - Componente `.ticket` con paleta propia, independiente del tema: fondo blanco, texto negro,
   `--font-mono`.
 - Ancho `72mm` (área imprimible real de un papel de 80 mm a 203 dpi).
-- Hora de retiro en `--fs-4xl` bold, arriba de todo. Número de pedido grande debajo.
+- Arriba de todo, centrados y en `grande` bold: hora de retiro, número de pedido y nombre del cliente.
+  Los ítems también van en `grande`; quitados y extras en `alto`.
 - El contenido sale de `armarTicket(order)` de `@blackstation/shared`: un array de líneas
   `{ texto, tamano, negrita, alineacion }`. La preview solo mapea `tamano` (`normal` / `alto` /
   `grande` / `gigante`), `negrita` y `alineacion` a estilos; no arma textos. El print server (Etapa 07) usa la
   misma función, así la preview y el papel no se desalinean.
-- `alto` = doble alto con ancho normal (ítems, quitados y extras). Mantiene las 48 columnas: la
+- `alto` = doble alto con ancho normal (quitados y extras). Mantiene las 48 columnas: la
   preview dobla la fuente en una caja del doble de ancho con `scaleX(0.5)`, así el ancho por
-  carácter es el mismo que en `normal`. La hora de retiro sigue siendo lo más grande.
+  carácter es el mismo que en `normal`. `grande` (doble ancho y alto) entra en 24 columnas.
 
 ## 8. Reglas
 
